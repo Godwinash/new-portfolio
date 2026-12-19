@@ -36,7 +36,7 @@ const EXPERIENCE = [
     role: "Lead Product Developer",
     org: "African Data Strategist",
     place: "Lagos, Nigeria (remote)",
-    period: "May 2026 to present",
+    period: "May 2026 to Nov 2026",
     points: [
       "Selected to lead product development for an early-stage fintech and data company.",
       "Designed and built the Forensic Probe Dashboard, an executive monitoring interface for spotting financial and data anomalies.",
@@ -671,7 +671,7 @@ function HeroPanel() {
     : "1px solid rgba(255,255,255,0.14)";
 
   const rows = [
-    ["Working as", "Lead Product Developer at African Data Strategist"],
+    ["Worked as", "Lead Product Developer at African Data Strategist"],
     ["Building", "A school information system and an agency CRM"],
     ["Studying", "B.Sc Information Technology at Bayero University Kano"],
   ];
