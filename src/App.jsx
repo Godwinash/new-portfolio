@@ -4,9 +4,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+} from "framer-motion";
 
 /* -------------------------------------------------------------------------- */
 /*  Constants and content                                                     */
@@ -240,23 +246,246 @@ function makeTokens(theme) {
     light,
     muted: light ? "text-slate-700" : "text-slate-300",
     faint: light ? "text-slate-600" : "text-slate-400",
-    chip: light
-      ? "border-white/70 bg-white/55 text-slate-700"
-      : "border-white/10 bg-white/[0.06] text-slate-200",
-    line: light ? "border-slate-300/70" : "border-white/15",
-    divide: light ? "divide-slate-300/70" : "divide-white/10",
+    accent: light ? "text-blue-700" : "text-sky-300",
   };
 }
 
 const ThemeCtx = createContext(makeTokens("light"));
 const useT = () => useContext(ThemeCtx);
 
+/*
+  Glass model (inspired by Apple's liquid glass):
+  - heavy backdrop blur with boosted saturation so colour behind bleeds through
+  - a 1px specular rim lit from the top left (gradient mask border)
+  - a soft sheen on the top edge plus a pointer-following highlight
+  - spring-driven selection "lens" in the navigation
+*/
 const GLOBAL_CSS = `
-html { scroll-behavior: smooth; }
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap");
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+
+.ga-root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --accent: #0a84ff;
+}
+
+.ga-root[data-theme="light"] {
+  --text: #0b1220;
+  --glass-bg: rgba(255, 255, 255, 0.34);
+  --glass-edge: rgba(255, 255, 255, 0.55);
+  --rim-a: rgba(255, 255, 255, 0.98);
+  --rim-b: rgba(255, 255, 255, 0.6);
+  --sheen-top: rgba(255, 255, 255, 0.5);
+  --spot: rgba(255, 255, 255, 0.65);
+  --glass-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.7) inset,
+    0 -1px 1px rgba(120, 150, 220, 0.12) inset,
+    0 24px 60px -24px rgba(40, 80, 180, 0.34),
+    0 6px 18px -6px rgba(40, 80, 180, 0.12);
+  --glass-shadow-hover:
+    0 1px 1px rgba(255, 255, 255, 0.8) inset,
+    0 -1px 1px rgba(120, 150, 220, 0.14) inset,
+    0 34px 70px -24px rgba(40, 80, 180, 0.42),
+    0 10px 24px -8px rgba(40, 80, 180, 0.16);
+  --nav-text: #334155;
+  --nav-active: #0a6cff;
+  --ind-bg: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.6));
+  --ind-border: rgba(255, 255, 255, 0.95);
+  --ind-shadow: 0 1px 0 rgba(255,255,255,1) inset, 0 6px 16px -4px rgba(40, 80, 180, 0.28);
+  --chip-bg: rgba(255, 255, 255, 0.5);
+  --chip-border: rgba(255, 255, 255, 0.8);
+  --chip-text: #334155;
+  --field-bg: rgba(255, 255, 255, 0.5);
+  --field-border: rgba(255, 255, 255, 0.85);
+  --field-placeholder: #64748b;
+  --line: rgba(100, 116, 139, 0.28);
+  --bg-a: #e6f0ff;
+  --bg-b: #f1e9ff;
+  --bg-c: #e3f6ff;
+}
+
+.ga-root[data-theme="dark"] {
+  --text: #f1f5f9;
+  --glass-bg: rgba(255, 255, 255, 0.07);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --rim-a: rgba(255, 255, 255, 0.4);
+  --rim-b: rgba(255, 255, 255, 0.12);
+  --sheen-top: rgba(255, 255, 255, 0.08);
+  --spot: rgba(130, 170, 255, 0.2);
+  --glass-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.18) inset,
+    0 -1px 1px rgba(0, 0, 0, 0.3) inset,
+    0 28px 60px -24px rgba(0, 0, 0, 0.65),
+    0 6px 18px -6px rgba(0, 0, 0, 0.4);
+  --glass-shadow-hover:
+    0 1px 1px rgba(255, 255, 255, 0.24) inset,
+    0 -1px 1px rgba(0, 0, 0, 0.3) inset,
+    0 38px 72px -24px rgba(0, 0, 0, 0.75),
+    0 10px 26px -8px rgba(0, 0, 0, 0.45);
+  --nav-text: #cbd5e1;
+  --nav-active: #ffffff;
+  --ind-bg: linear-gradient(180deg, rgba(255,255,255,0.26), rgba(255,255,255,0.12));
+  --ind-border: rgba(255, 255, 255, 0.28);
+  --ind-shadow: 0 1px 0 rgba(255,255,255,0.3) inset, 0 6px 16px -4px rgba(0, 0, 0, 0.5);
+  --chip-bg: rgba(255, 255, 255, 0.07);
+  --chip-border: rgba(255, 255, 255, 0.14);
+  --chip-text: #e2e8f0;
+  --field-bg: rgba(255, 255, 255, 0.06);
+  --field-border: rgba(255, 255, 255, 0.14);
+  --field-placeholder: #94a3b8;
+  --line: rgba(255, 255, 255, 0.14);
+  --bg-a: #060814;
+  --bg-b: #0b1026;
+  --bg-c: #0a0f1f;
+}
+
+.ga-root { color: var(--text); }
+
+/* ---- Glass surface ---- */
+.glass {
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(185%);
+  backdrop-filter: blur(var(--blur, 26px)) saturate(185%);
+  box-shadow: var(--glass-shadow);
+  transition: transform 0.55s var(--ease), box-shadow 0.55s var(--ease), background 0.4s;
+}
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(145deg, var(--rim-a) 0%, transparent 34%, transparent 62%, var(--rim-b) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  z-index: 0;
+}
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(420px circle at var(--mx, 15%) var(--my, 0%), var(--spot), transparent 62%),
+    linear-gradient(180deg, var(--sheen-top), transparent 36%);
+}
+.glass-strong { --blur: 38px; background: color-mix(in srgb, var(--glass-bg) 100%, transparent); }
+.ga-root[data-theme="light"] .glass-strong { background: rgba(255, 255, 255, 0.46); }
+.ga-root[data-theme="dark"] .glass-strong { background: rgba(255, 255, 255, 0.09); }
+
+@media (hover: hover) {
+  .glass-lift:hover { transform: translateY(-4px); box-shadow: var(--glass-shadow-hover); }
+}
+
+/* ---- Navigation ---- */
+.ga-navlink {
+  position: relative;
+  color: var(--nav-text);
+  transition: color 0.35s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.ga-navlink:hover { color: var(--text); }
+.ga-navlink[aria-current="true"] { color: var(--nav-active); }
+.ga-indicator {
+  background: var(--ind-bg);
+  border: 1px solid var(--ind-border);
+  box-shadow: var(--ind-shadow);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+}
+.ga-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  width: 2.5rem;
+  border-radius: 9999px;
+  color: var(--nav-text);
+  cursor: pointer;
+  transition: color 0.3s, transform 0.3s var(--ease);
+}
+.ga-icon-btn:hover { color: var(--text); }
+.ga-icon-btn:active { transform: scale(0.92); }
+
+/* ---- Buttons, chips, fields ---- */
+.ga-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.8rem 1.4rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  transition: filter 0.3s, box-shadow 0.4s var(--ease), background 0.3s;
+  -webkit-tap-highlight-color: transparent;
+}
+.ga-btn-sm { padding: 0.5rem 1rem; font-size: 0.85rem; }
+.ga-btn-primary {
+  color: #fff;
+  background: linear-gradient(180deg, #52a9ff 0%, #0a84ff 55%, #0a6bf0 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 -1px 0 rgba(0, 40, 120, 0.25) inset, 0 12px 28px -10px rgba(10, 132, 255, 0.7);
+}
+.ga-btn-primary:hover { filter: brightness(1.07); box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 -1px 0 rgba(0,40,120,0.25) inset, 0 16px 34px -10px rgba(10,132,255,0.8); }
+.ga-btn-ghost {
+  color: var(--text);
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+}
+.ga-btn-ghost:hover { filter: brightness(1.08); }
+.ga-btn[disabled] { opacity: 0.65; cursor: progress; }
+
+.ga-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  border-radius: 9999px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.ga-field {
+  width: 100%;
+  border-radius: 1.1rem;
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--text);
+  padding: 0.85rem 1rem;
+  font: inherit;
+  font-size: 0.95rem;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset;
+  transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+}
+.ga-field::placeholder { color: var(--field-placeholder); }
+.ga-field:focus { outline: none; border-color: #0a84ff; box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.22); }
+
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid #60a5fa;
   outline-offset: 3px;
 }
+
+/* ---- Ambient background ---- */
+.ga-bg { background: linear-gradient(160deg, var(--bg-a) 0%, var(--bg-b) 55%, var(--bg-c) 100%); }
+.ga-orb { position: absolute; border-radius: 9999px; filter: blur(70px); will-change: transform; }
+
 @keyframes ga-rise {
   0%   { transform: translate3d(0, 0, 0) scale(0.96); opacity: 0; }
   12%  { opacity: 1; }
@@ -266,7 +495,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 }
 @keyframes ga-float {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  50%      { transform: translate3d(0, -14px, 0); }
+  50%      { transform: translate3d(0, -12px, 0); }
+}
+@keyframes ga-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(40px, -30px, 0) scale(1.08); }
 }
 @keyframes ga-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -279,13 +512,174 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   will-change: transform, opacity;
 }
 .ga-float { animation: ga-float 9s ease-in-out infinite; }
+.ga-float-slow { animation: ga-float 12s ease-in-out infinite; animation-delay: -4s; }
+.ga-drift { animation: ga-drift 22s ease-in-out infinite; }
 .ga-pulse { animation: ga-pulse 2s ease-in-out infinite; }
+
+/* ---- Accessibility fallbacks ---- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ga-root[data-theme="light"] .glass { background: rgba(255, 255, 255, 0.82); }
+  .ga-root[data-theme="dark"] .glass { background: rgba(24, 28, 48, 0.9); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ga-root[data-theme="light"] .glass { background: rgba(255, 255, 255, 0.88); }
+  .ga-root[data-theme="dark"] .glass { background: rgba(22, 26, 44, 0.94); }
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .ga-bubble { display: none; }
-  .ga-float, .ga-pulse { animation: none; }
+  .ga-float, .ga-float-slow, .ga-pulse, .ga-drift { animation: none; }
+  .glass, .glass-lift:hover { transition: none; transform: none; }
 }
 `;
+
+/* -------------------------------------------------------------------------- */
+/*  Hooks                                                                     */
+/* -------------------------------------------------------------------------- */
+
+function useTheme() {
+  const [theme, setTheme] = useState(() => {
+    if (typeof window === "undefined") return "light";
+    try {
+      const saved = window.localStorage.getItem("ga-theme");
+      if (saved === "light" || saved === "dark") return saved;
+    } catch {
+      /* storage unavailable */
+    }
+    return getThemeByHour(new Date().getHours());
+  });
+  const manual = useRef(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("ga-theme");
+      manual.current = saved === "light" || saved === "dark";
+    } catch {
+      manual.current = false;
+    }
+    const id = setInterval(() => {
+      if (!manual.current) setTheme(getThemeByHour(new Date().getHours()));
+    }, 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
+
+  const toggle = useCallback(() => {
+    manual.current = true;
+    const next = theme === "light" ? "dark" : "light";
+    try {
+      window.localStorage.setItem("ga-theme", next);
+    } catch {
+      /* ignore */
+    }
+    setTheme(next);
+  }, [theme]);
+
+  return [theme, toggle];
+}
+
+/*
+  Scroll spy.
+  Instead of IntersectionObserver thresholds (which break on very tall sections
+  like Projects), we pick the last section whose top has crossed a reading line
+  near the upper part of the viewport. Edge cases: top of page is always Home,
+  bottom of page is always the last section. Clicking a tab locks the highlight
+  to that tab until the smooth scroll settles, so it never flickers through the
+  sections it passes.
+*/
+function useScrollSpy(ids) {
+  const reduce = useReducedMotion();
+  const [active, setActive] = useState(ids[0]);
+  const lockRef = useRef(null);
+  const timerRef = useRef(0);
+
+  const compute = useCallback(() => {
+    const doc = document.documentElement;
+    const line = Math.max(160, window.innerHeight * 0.35);
+    let current = ids[0];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && el.getBoundingClientRect().top <= line) current = id;
+    }
+    if (window.scrollY < 8) current = ids[0];
+    else if (window.innerHeight + window.scrollY >= doc.scrollHeight - 6)
+      current = ids[ids.length - 1];
+    setActive(current);
+  }, [ids]);
+
+  useEffect(() => {
+    let raf = 0;
+
+    const settle = () => {
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        lockRef.current = null;
+        compute();
+      }, 180);
+    };
+
+    const onScroll = () => {
+      if (lockRef.current) {
+        settle();
+        return;
+      }
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          compute();
+        });
+      }
+    };
+
+    const unlock = () => {
+      if (lockRef.current) {
+        lockRef.current = null;
+        clearTimeout(timerRef.current);
+      }
+    };
+
+    compute();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    window.addEventListener("wheel", unlock, { passive: true });
+    window.addEventListener("touchstart", unlock, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("wheel", unlock);
+      window.removeEventListener("touchstart", unlock);
+      cancelAnimationFrame(raf);
+      clearTimeout(timerRef.current);
+    };
+  }, [compute]);
+
+  const goTo = useCallback(
+    (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      lockRef.current = id;
+      setActive(id);
+      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      try {
+        window.history.replaceState(null, "", `#${id}`);
+      } catch {
+        /* ignore */
+      }
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        lockRef.current = null;
+        compute();
+      }, 220);
+    },
+    [compute, reduce]
+  );
+
+  return { active, goTo };
+}
 
 /* -------------------------------------------------------------------------- */
 /*  Icons                                                                     */
@@ -335,34 +729,96 @@ const MoonIcon = () => (
   </Svg>
 );
 
+const NAV_ICONS = {
+  home: (
+    <Svg size={20}>
+      <path d="M3 11.5 12 4l9 7.5M5 10v10h14V10M10 20v-6h4v6" />
+    </Svg>
+  ),
+  about: (
+    <Svg size={20}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </Svg>
+  ),
+  experience: (
+    <Svg size={20}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
+    </Svg>
+  ),
+  projects: (
+    <Svg size={20}>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </Svg>
+  ),
+  skills: (
+    <Svg size={20}>
+      <path d="m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5" />
+    </Svg>
+  ),
+  contact: (
+    <Svg size={20}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </Svg>
+  ),
+};
+
 /* -------------------------------------------------------------------------- */
 /*  Primitives                                                                */
 /* -------------------------------------------------------------------------- */
 
-function GlassCard({ className = "", radius = "rounded-[2rem]", children }) {
-  const { light } = useT();
+function GlassCard({
+  className = "",
+  radius = "rounded-[2rem]",
+  interactive = false,
+  strong = false,
+  children,
+}) {
+  const ref = useRef(null);
+
+  const onMove = useCallback((e) => {
+    if (e.pointerType === "touch") return;
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }, []);
+
   return (
     <div
+      ref={ref}
+      onPointerMove={onMove}
       className={cn(
-        "relative overflow-hidden border backdrop-blur-xl",
+        "glass",
+        strong && "glass-strong",
+        interactive && "glass-lift",
         radius,
-        light
-          ? "border-white/60 bg-white/30 shadow-[0_18px_50px_rgba(59,130,246,0.10)]"
-          : "border-white/15 bg-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.28)]",
         className
       )}
     >
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-[1px] rounded-[inherit]",
-          light
-            ? "bg-gradient-to-br from-white/50 via-blue-100/10 to-purple-100/10"
-            : "bg-gradient-to-br from-white/10 via-blue-400/5 to-purple-400/5"
-        )}
-      />
-      <div className="relative z-10">{children}</div>
+      <div className="relative z-10 h-full">{children}</div>
     </div>
+  );
+}
+
+function Reveal({ children, delay = 0, y = 26, className = "" }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      className={className}
+      initial={reduce ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -8% 0px" }}
+      transition={{ duration: 0.85, ease: EASE, delay }}
+    >
+      {children}
+    </motion.div>
   );
 }
 
@@ -371,9 +827,9 @@ function HeroReveal({ children, index = 0, className = "" }) {
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y: 18 }}
+      initial={reduce ? false : { opacity: 0, y: 22 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: EASE, delay: 0.1 + index * 0.12 }}
+      transition={{ duration: 0.9, ease: EASE, delay: 0.1 + index * 0.12 }}
     >
       {children}
     </motion.div>
@@ -383,9 +839,9 @@ function HeroReveal({ children, index = 0, className = "" }) {
 function Badge({ tone = "slate", children }) {
   const { light } = useT();
   const tones = {
-    blue: light ? "bg-blue-100 text-blue-800" : "bg-blue-500/20 text-blue-100",
+    blue: light ? "bg-blue-100/90 text-blue-800" : "bg-blue-500/20 text-blue-100",
     green: light
-      ? "bg-emerald-100 text-emerald-800"
+      ? "bg-emerald-100/90 text-emerald-800"
       : "bg-emerald-500/20 text-emerald-100",
     slate: light ? "bg-slate-200/80 text-slate-700" : "bg-white/10 text-slate-200",
   };
@@ -402,14 +858,10 @@ function Badge({ tone = "slate", children }) {
 }
 
 function TagList({ tags }) {
-  const { chip } = useT();
   return (
     <ul className="flex flex-wrap gap-2">
       {tags.map((tag) => (
-        <li
-          key={tag}
-          className={cn("rounded-full border px-3 py-1 text-sm", chip)}
-        >
+        <li key={tag} className="ga-chip">
           {tag}
         </li>
       ))}
@@ -417,30 +869,41 @@ function TagList({ tags }) {
   );
 }
 
-function ExternalLink({ href, label, variant = "primary", children }) {
-  const { light } = useT();
-  const styles =
-    variant === "primary"
-      ? light
-        ? "bg-blue-600 text-white hover:bg-blue-700"
-        : "bg-blue-500/25 text-blue-100 hover:bg-blue-500/35"
-      : light
-      ? "bg-white/60 text-slate-800 hover:bg-white/85"
-      : "bg-white/[0.08] text-slate-200 hover:bg-white/[0.14]";
+function Btn({ variant = "primary", small = false, className = "", children, ...rest }) {
+  const classes = cn(
+    "ga-btn",
+    variant === "primary" ? "ga-btn-primary" : "ga-btn-ghost",
+    small && "ga-btn-sm",
+    className
+  );
+  const motionProps = { whileTap: { scale: 0.96 }, transition: { type: "spring", stiffness: 500, damping: 30 } };
+  if (rest.href) {
+    return (
+      <motion.a className={classes} {...motionProps} {...rest}>
+        {children}
+      </motion.a>
+    );
+  }
   return (
-    <a
+    <motion.button className={classes} {...motionProps} {...rest}>
+      {children}
+    </motion.button>
+  );
+}
+
+function ExternalLink({ href, label, variant = "primary", children }) {
+  return (
+    <Btn
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition duration-300",
-        styles
-      )}
+      variant={variant}
+      small
     >
       {children}
       <ArrowUpRight />
-    </a>
+    </Btn>
   );
 }
 
@@ -448,7 +911,7 @@ function SectionHead({ title, blurb }) {
   const { muted } = useT();
   return (
     <div className="space-y-3">
-      <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <h2 className="text-3xl font-semibold tracking-tight md:text-5xl">
         {title}
       </h2>
       {blurb && <p className={cn("max-w-2xl leading-8", muted)}>{blurb}</p>}
@@ -456,27 +919,24 @@ function SectionHead({ title, blurb }) {
   );
 }
 
-const btnPrimary = (light) =>
-  cn(
-    "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition duration-300",
-    light
-      ? "bg-blue-600 text-white shadow-[0_10px_30px_rgba(37,99,235,0.28)] hover:bg-blue-700"
-      : "border border-white/15 bg-blue-500/40 text-white hover:bg-blue-500/55"
+function Section({ id, title, blurb, children }) {
+  return (
+    <section id={id} className="scroll-mt-24 py-16 md:py-24">
+      <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
+        <Reveal>
+          <SectionHead title={title} blurb={blurb} />
+        </Reveal>
+        <div className="mt-10 md:mt-12">{children}</div>
+      </div>
+    </section>
   );
-
-const btnGhost = (light) =>
-  cn(
-    "inline-flex items-center justify-center gap-2 rounded-full border px-6 py-3 text-sm font-medium transition duration-300",
-    light
-      ? "border-blue-200 bg-white/40 text-slate-900 hover:bg-white/75"
-      : "border-white/15 bg-white/5 text-white hover:bg-white/10"
-  );
+}
 
 /* -------------------------------------------------------------------------- */
-/*  Background                                                                */
+/*  Background and progress                                                   */
 /* -------------------------------------------------------------------------- */
 
-function BubbleField() {
+function Background() {
   const { light } = useT();
 
   const bubbles = useMemo(
@@ -492,11 +952,39 @@ function BubbleField() {
     []
   );
 
+  const orbs = light
+    ? [
+        { c: "rgba(59,130,246,0.38)", s: 520, top: "-8%", left: "-8%", d: "0s" },
+        { c: "rgba(168,85,247,0.28)", s: 460, top: "30%", left: "68%", d: "-7s" },
+        { c: "rgba(34,211,238,0.30)", s: 480, top: "68%", left: "8%", d: "-13s" },
+        { c: "rgba(244,114,182,0.22)", s: 380, top: "82%", left: "72%", d: "-4s" },
+      ]
+    : [
+        { c: "rgba(37,99,235,0.34)", s: 540, top: "-10%", left: "-10%", d: "0s" },
+        { c: "rgba(124,58,237,0.28)", s: 480, top: "30%", left: "68%", d: "-7s" },
+        { c: "rgba(6,182,212,0.18)", s: 500, top: "68%", left: "6%", d: "-13s" },
+        { c: "rgba(219,39,119,0.14)", s: 380, top: "82%", left: "72%", d: "-4s" },
+      ];
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="ga-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden"
     >
+      {orbs.map((o, i) => (
+        <span
+          key={i}
+          className="ga-orb ga-drift"
+          style={{
+            width: o.s,
+            height: o.s,
+            top: o.top,
+            left: o.left,
+            background: o.c,
+            animationDelay: o.d,
+          }}
+        />
+      ))}
       {bubbles.map((b, i) => (
         <span
           key={i}
@@ -522,6 +1010,18 @@ function BubbleField() {
   );
 }
 
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.3 });
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-sky-400 via-blue-500 to-fuchsia-500"
+    />
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Navigation                                                                */
 /* -------------------------------------------------------------------------- */
@@ -533,51 +1033,47 @@ function ThemeToggle({ onToggle, className = "" }) {
       type="button"
       onClick={onToggle}
       aria-label={light ? "Switch to dark theme" : "Switch to light theme"}
-      className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-full transition duration-300",
-        light
-          ? "text-slate-700 hover:bg-blue-100/70"
-          : "text-slate-200 hover:bg-white/10",
-        className
-      )}
+      className={cn("ga-icon-btn", className)}
     >
-      {light ? <MoonIcon /> : <SunIcon />}
+      <motion.span
+        key={light ? "moon" : "sun"}
+        initial={{ rotate: -60, opacity: 0, scale: 0.7 }}
+        animate={{ rotate: 0, opacity: 1, scale: 1 }}
+        transition={{ duration: 0.45, ease: EASE }}
+        className="inline-flex"
+      >
+        {light ? <MoonIcon /> : <SunIcon />}
+      </motion.span>
     </button>
   );
 }
 
-function Navbar({ activeSection, onToggleTheme }) {
-  const { light } = useT();
+const LENS_SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 };
 
-  const linkClass = (isActive) =>
-    cn(
-      "rounded-full px-4 py-2 text-sm transition duration-300",
-      isActive
-        ? light
-          ? "bg-blue-600 text-white"
-          : "bg-white/15 text-white"
-        : light
-        ? "text-slate-700 hover:bg-blue-100/70 hover:text-slate-950"
-        : "text-slate-200 hover:bg-white/10 hover:text-white"
-    );
-
+function Navbar({ activeSection, onNavigate, onToggleTheme }) {
   return (
     <>
+      {/* Desktop: floating glass capsule at the top */}
       <header className="fixed inset-x-0 top-5 z-50 hidden justify-center px-4 md:flex">
         <GlassCard
           radius="rounded-full"
-          className="w-full max-w-5xl px-4 py-2.5"
+          strong
+          className="w-full max-w-4xl px-3 py-2"
         >
           <div className="flex items-center justify-between gap-4">
             <a
               href="#home"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("home");
+              }}
               aria-label="Godwin Ashiekaa, back to top"
-              className="text-sm font-semibold tracking-[0.2em]"
+              className="pl-3 text-sm font-semibold tracking-[0.2em]"
             >
               G.A
             </a>
 
-            <nav aria-label="Primary" className="flex items-center gap-1">
+            <nav aria-label="Primary" className="flex items-center gap-0.5">
               {NAV.map((item) => {
                 const isActive = activeSection === item.id;
                 return (
@@ -585,502 +1081,197 @@ function Navbar({ activeSection, onToggleTheme }) {
                     key={item.id}
                     href={`#${item.id}`}
                     aria-current={isActive ? "true" : undefined}
-                    className={linkClass(isActive)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(item.id);
+                    }}
+                    className="ga-navlink rounded-full px-4 py-2 text-sm font-medium"
                   >
-                    {item.label}
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-lens-desktop"
+                        transition={LENS_SPRING}
+                        className="ga-indicator absolute inset-0 rounded-full"
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
                   </a>
                 );
               })}
             </nav>
 
-            <div className="flex items-center gap-2">
-              <ThemeToggle onToggle={onToggleTheme} />
-              <a
-                href={RESUME_HREF}
-                download
-                className={cn(
-                  "rounded-full px-4 py-2 text-sm font-medium transition duration-300",
-                  light
-                    ? "bg-blue-600 text-white hover:bg-blue-700"
-                    : "bg-blue-500/35 text-white hover:bg-blue-500/50"
-                )}
-              >
+            <div className="flex items-center gap-1.5">
+              <ThemeToggle onToggle={onToggleTheme} className="!h-9 !w-9" />
+              <Btn href={RESUME_HREF} download small>
                 Résumé
-              </a>
+              </Btn>
             </div>
           </div>
         </GlassCard>
       </header>
 
-      <div className="fixed right-4 top-4 z-50 md:hidden">
-        <GlassCard radius="rounded-full" className="p-1">
-          <ThemeToggle onToggle={onToggleTheme} className="h-10 w-10" />
-        </GlassCard>
-      </div>
-
-      <div className="fixed inset-x-0 bottom-4 z-50 px-4 md:hidden">
-        <GlassCard
-          radius="rounded-full"
-          className="mx-auto w-full max-w-md p-2"
+      {/* Mobile: compact top bar */}
+      <header className="fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
+        <a
+          href="#home"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate("home");
+          }}
+          aria-label="Godwin Ashiekaa, back to top"
+          className="glass glass-strong flex h-10 items-center rounded-full px-4 text-sm font-semibold tracking-[0.2em]"
         >
-          <nav
-            aria-label="Primary"
-            className="flex items-center justify-between gap-1"
-          >
+          <span className="relative z-10">G.A</span>
+        </a>
+        <div className="glass glass-strong flex items-center gap-1 rounded-full p-1">
+          <span className="relative z-10 flex items-center gap-1">
+            <ThemeToggle onToggle={onToggleTheme} />
+            <a
+              href={RESUME_HREF}
+              download
+              aria-label="Download résumé"
+              className="ga-icon-btn"
+            >
+              <DownloadIcon />
+            </a>
+          </span>
+        </div>
+      </header>
+
+      {/* Mobile: floating glass tab bar, like the iOS tab bar */}
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
+      >
+        <div className="glass glass-strong w-full max-w-md rounded-[2rem] p-1.5">
+          <ul className="relative z-10 grid grid-cols-6 gap-0.5">
             {NAV.map((item) => {
               const isActive = activeSection === item.id;
               return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  aria-current={isActive ? "true" : undefined}
-                  className={cn(
-                    "rounded-full px-2.5 py-2 text-[11px] font-medium transition duration-300",
-                    isActive
-                      ? light
-                        ? "bg-blue-600 text-white"
-                        : "bg-white/15 text-white"
-                      : light
-                      ? "text-slate-700 hover:bg-blue-100/70"
-                      : "text-slate-200 hover:bg-white/10"
-                  )}
-                >
-                  {item.short}
-                </a>
+                <li key={item.id}>
+                  <a
+                    href={`#${item.id}`}
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(item.id);
+                    }}
+                    className="ga-navlink flex flex-col items-center gap-0.5 rounded-[1.5rem] px-1 py-2 text-[10.5px] font-medium"
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-lens-mobile"
+                        transition={LENS_SPRING}
+                        className="ga-indicator absolute inset-0 rounded-[1.5rem]"
+                      />
+                    )}
+                    <span className="relative z-10">{NAV_ICONS[item.id]}</span>
+                    <span className="relative z-10">{item.short}</span>
+                  </a>
+                </li>
               );
             })}
-          </nav>
-        </GlassCard>
-      </div>
+          </ul>
+        </div>
+      </nav>
     </>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Hero                                                                      */
-/* -------------------------------------------------------------------------- */
-
-function HeroPanel() {
-  const { light, faint, divide } = useT();
-
-  const orb = light
-    ? "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.3) 26%, rgba(96,165,250,0.28) 58%, rgba(168,85,247,0.14) 80%, rgba(255,255,255,0.08) 100%)"
-    : "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.28), rgba(96,165,250,0.2) 30%, rgba(59,130,246,0.16) 62%, rgba(168,85,247,0.1) 88%, rgba(255,255,255,0.03) 100%)";
-  const orbBorder = light
-    ? "1px solid rgba(255,255,255,0.7)"
-    : "1px solid rgba(255,255,255,0.14)";
-
-  const rows = [
-    ["Worked as", "Lead Product Developer at African Data Strategist"],
-    ["Building", "A school information system and an agency CRM"],
-    ["Studying", "B.Sc Information Technology at Bayero University Kano"],
-  ];
-
-  return (
-    <div className="relative mx-auto w-full max-w-md">
-      <div
-        aria-hidden="true"
-        className="ga-float pointer-events-none absolute -right-8 -top-20 h-64 w-64 rounded-full"
-        style={{ background: orb, border: orbBorder }}
-      />
-      <div
-        aria-hidden="true"
-        className="ga-float pointer-events-none absolute -bottom-10 -left-8 h-28 w-28 rounded-full"
-        style={{ background: orb, border: orbBorder, animationDelay: "-4s" }}
-      />
-
-      <GlassCard className="p-6 md:p-7">
-        <p className="text-lg font-semibold">Right now</p>
-        <dl className={cn("mt-4 divide-y", divide)}>
-          {rows.map(([label, value]) => (
-            <div key={label} className="py-3.5">
-              <dt className={cn("text-sm", faint)}>{label}</dt>
-              <dd className="mt-1 leading-7">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </GlassCard>
-    </div>
-  );
-}
-
-function Hero() {
-  const { light, muted, chip } = useT();
-
-  return (
-    <section
-      id="home"
-      className="flex min-h-[100svh] scroll-mt-28 items-center px-4 pb-24 pt-32 md:px-8"
-    >
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="space-y-7">
-          <HeroReveal index={0}>
-            <p
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm",
-                chip
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className="ga-pulse h-2 w-2 rounded-full bg-emerald-500"
-              />
-              Open to opportunities
-            </p>
-          </HeroReveal>
-
-          <HeroReveal index={1}>
-            <h1 className="max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-[3.6rem]">
-              Software engineer building dashboards, platforms, and polished web
-              products.
-            </h1>
-          </HeroReveal>
-
-          <HeroReveal index={2}>
-            <p className={cn("max-w-xl text-lg leading-8", muted)}>
-              I build with React, Next.js, TypeScript, Node.js, and PostgreSQL.
-              Right now I lead product development at an early-stage fintech and
-              data company.
-            </p>
-          </HeroReveal>
-
-          <HeroReveal index={3}>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-              <a href="#projects" className={btnPrimary(light)}>
-                View my work
-              </a>
-              <a href={RESUME_HREF} download className={btnGhost(light)}>
-                <DownloadIcon />
-                Download résumé
-              </a>
-              <div className="flex items-center gap-5 text-sm">
-                <a
-                  href={GITHUB}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline-offset-4 hover:underline"
-                >
-                  GitHub
-                </a>
-                <a
-                  href={LINKEDIN}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline-offset-4 hover:underline"
-                >
-                  LinkedIn
-                </a>
-              </div>
-            </div>
-          </HeroReveal>
-        </div>
-
-        <HeroReveal index={4}>
-          <HeroPanel />
-        </HeroReveal>
-      </div>
-    </section>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*  About                                                                     */
-/* -------------------------------------------------------------------------- */
-
-function About() {
-  const { muted, faint, line } = useT();
-
-  const facts = [
-    ["Focus", "Frontend-led, full-stack capable"],
-    ["Based in", "Kano, Nigeria"],
-    ["Education", "B.Sc Information Technology, Bayero University Kano"],
-    ["Works with", "React, Next.js, TypeScript, Node.js, PostgreSQL"],
-  ];
-
-  return (
-    <section id="about" className="scroll-mt-28 px-4 md:px-8">
-      <div className="mx-auto max-w-6xl">
-        <SectionHead title="About me" />
-
-        <div className="mt-10 grid items-start gap-10 lg:grid-cols-[0.75fr_1.25fr]">
-          <GlassCard className="h-[420px] p-2">
-            <img
-              src="/images/aboutimage.png"
-              alt="Godwin Ashiekaa"
-              className="h-full w-full rounded-[1.6rem] object-cover"
-              loading="eager"
-              draggable="false"
-            />
-          </GlassCard>
-
-          <div className="space-y-9">
-            <div className={cn("max-w-2xl space-y-4 leading-8", muted)}>
-              <p>
-                I’m a software engineer with a strong frontend foundation and
-                hands-on experience building dashboards, CRM platforms,
-                real-time applications, and authentication systems. I care about
-                performance, usability, and architecture that stays
-                maintainable as a product grows.
-              </p>
-              <p>
-                Alongside leading product development for an early-stage fintech
-                and data company, I’m building a school information system and a
-                CRM for agencies, so my days split between the interface and the
-                systems behind it.
-              </p>
-            </div>
-
-            <dl className="grid max-w-2xl gap-x-8 gap-y-5 sm:grid-cols-2">
-              {facts.map(([label, value]) => (
-                <div key={label} className={cn("border-t pt-4", line)}>
-                  <dt className={cn("text-sm", faint)}>{label}</dt>
-                  <dd className="mt-1 leading-7">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Experience                                                                */
-/* -------------------------------------------------------------------------- */
-
-function Experience() {
-  const { light, muted, faint, chip, line } = useT();
-
-  return (
-    <section id="experience" className="scroll-mt-28 px-4 md:px-8">
-      <div className="mx-auto max-w-6xl">
-        <SectionHead title="Where I’ve worked" />
-
-        <div className="mt-12 grid gap-14 lg:grid-cols-[1.5fr_1fr]">
-          <ol className={cn("relative space-y-12 border-l pl-8", line)}>
-            {EXPERIENCE.map((job) => (
-              <li key={job.org} className="relative">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute -left-[2.4rem] top-2 h-3 w-3 rounded-full ring-4",
-                    light
-                      ? "bg-blue-600 ring-[#eef6ff]"
-                      : "bg-blue-400 ring-[#07101f]"
-                  )}
-                />
-                <p className={cn("text-sm", faint)}>{job.period}</p>
-                <h3 className="mt-1 text-xl font-semibold md:text-2xl">
-                  {job.role}
-                </h3>
-                <p className={cn("mt-1", muted)}>{job.org}</p>
-                <p className={cn("text-sm", faint)}>{job.place}</p>
-
-                <ul className={cn("mt-4 max-w-2xl space-y-2.5 leading-7", muted)}>
-                  {job.points.map((point) => (
-                    <li key={point} className="flex gap-3">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "mt-3 h-1 w-1 shrink-0 rounded-full",
-                          light ? "bg-slate-500" : "bg-slate-400"
-                        )}
-                      />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-
-          <div className="space-y-5 self-start">
-            <h3 className="text-xl font-semibold md:text-2xl">Education</h3>
-            <div>
-              <p className="font-medium">{EDUCATION.degree}</p>
-              <p className={muted}>{EDUCATION.school}</p>
-              <p className={cn("text-sm", faint)}>{EDUCATION.period}</p>
-            </div>
-            <div className="space-y-3">
-              <p className={cn("text-sm", faint)}>Coursework</p>
-              <ul className="flex flex-wrap gap-2">
-                {EDUCATION.coursework.map((course) => (
-                  <li
-                    key={course}
-                    className={cn("rounded-full border px-3 py-1 text-sm", chip)}
-                  >
-                    {course}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Projects                                                                  */
+/*  Project visuals                                                           */
 /* -------------------------------------------------------------------------- */
 
 function ProbeVisual() {
-  const pts = [
-    [0, 96], [20, 90], [40, 94], [60, 84], [80, 88], [100, 78], [120, 84],
-    [140, 72], [160, 80], [180, 70], [200, 62], [218, 28], [240, 58],
-    [260, 74], [280, 66], [300, 72], [320, 60],
-  ];
-  const line = pts.map((p) => p.join(",")).join(" ");
-  const area = `M${pts.map((p) => p.join(",")).join(" L")} L320,140 L0,140 Z`;
-
   return (
-    <div className="flex h-full flex-col bg-[#060d1b] p-4 text-white">
-      <div className="flex items-center justify-between text-xs text-slate-400">
-        <span>Forensic Probe</span>
-        <span className="flex items-center gap-1.5 text-rose-300">
-          <span
-            aria-hidden="true"
-            className="ga-pulse h-1.5 w-1.5 rounded-full bg-rose-400"
-          />
+    <div
+      aria-hidden="true"
+      className="relative h-full w-full bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-4 text-[10px] text-slate-300 sm:p-5"
+    >
+      <div className="flex items-center justify-between">
+        <span className="font-medium tracking-wide text-slate-200">Forensic Probe</span>
+        <span className="flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-1 text-rose-300">
+          <i className="ga-pulse inline-block h-1.5 w-1.5 rounded-full bg-rose-400" />
           Strike-Zone
         </span>
       </div>
-
-      <svg
-        viewBox="0 0 320 140"
-        className="mt-3 min-h-0 w-full flex-1"
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-label="Illustrative line chart with one highlighted anomaly"
-      >
+      <svg viewBox="0 0 320 120" className="mt-3 w-full">
         <defs>
-          <linearGradient id="probeFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#38bdf8" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
+          <linearGradient id="ga-probe-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#60a5fa" stopOpacity="0.45" />
+            <stop offset="1" stopColor="#60a5fa" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={area} fill="url(#probeFill)" />
-        <polyline
-          points={line}
+        <path
+          d="M0 90 C30 80 50 95 80 70 S130 60 160 66 S210 30 240 44 S295 52 320 20 V120 H0Z"
+          fill="url(#ga-probe-fill)"
+        />
+        <path
+          d="M0 90 C30 80 50 95 80 70 S130 60 160 66 S210 30 240 44 S295 52 320 20"
           fill="none"
-          stroke="#38bdf8"
+          stroke="#60a5fa"
           strokeWidth="2"
-          strokeLinejoin="round"
         />
-        <rect
-          x="196"
-          y="8"
-          width="44"
-          height="124"
-          rx="6"
-          fill="#f43f5e"
-          fillOpacity="0.1"
-          stroke="#f43f5e"
-          strokeOpacity="0.55"
-          strokeDasharray="3 3"
-        />
-        <circle cx="218" cy="28" r="4" fill="#f43f5e" />
+        <circle cx="240" cy="44" r="4.5" fill="#fb7185" />
+        <circle cx="240" cy="44" r="10" fill="none" stroke="#fb7185" strokeOpacity="0.5" />
       </svg>
-
       <div className="mt-3 grid grid-cols-3 gap-2">
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.05] p-2"
-          >
-            <span className="block h-1.5 w-2/3 rounded bg-slate-500/50" />
-            <span className="block h-1.5 w-1/3 rounded bg-slate-600/50" />
+        {[72, 48, 88].map((w, i) => (
+          <div key={i} className="rounded-xl border border-white/10 bg-white/[0.05] p-2.5">
+            <div className="h-1.5 w-8 rounded-full bg-white/20" />
+            <div className="mt-2.5 h-1.5 rounded-full bg-white/10">
+              <div
+                className={cn("h-full rounded-full", i === 2 ? "bg-rose-400" : "bg-sky-400")}
+                style={{ width: `${w}%` }}
+              />
+            </div>
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">
-        Interface illustration, not real data
-      </p>
     </div>
   );
 }
 
 function SchoolVisual() {
-  const boxes = [
-    { x: 16, y: 24, label: "students" },
-    { x: 117, y: 24, label: "assessments" },
-    { x: 218, y: 24, label: "report_cards" },
-    { x: 16, y: 88, label: "attendance" },
-    { x: 117, y: 88, label: "invoices" },
-    { x: 218, y: 88, label: "payments" },
-    { x: 16, y: 152, label: "users" },
-    { x: 117, y: 152, label: "fee_structures" },
-  ];
-  const links = [
-    [102, 39, 117, 39],
-    [203, 39, 218, 39],
-    [59, 54, 59, 88],
-    [203, 103, 218, 103],
-    [59, 118, 59, 152],
-    [160, 152, 160, 118],
-  ];
-
+  const tiles = ["Admissions", "Attendance", "Results", "Fees"];
+  const widths = [64, 82, 48, 71];
   return (
-    <div className="flex h-full flex-col bg-[#060d1b] p-4 text-white">
-      <p className="text-xs text-slate-400">Schema overview, simplified</p>
-      <svg
-        viewBox="0 0 320 200"
-        className="mt-2 min-h-0 w-full flex-1"
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-label="Simplified diagram of connected database tables"
-      >
-        {links.map(([x1, y1, x2, y2], i) => (
-          <line
+    <div
+      aria-hidden="true"
+      className="relative h-full w-full bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 p-4 text-[10px] text-white sm:p-5"
+    >
+      <div className="flex items-center justify-between">
+        <span className="font-medium tracking-wide">Cedar PPSIS</span>
+        <span className="rounded-full bg-white/20 px-2.5 py-1">Proprietor view</span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {tiles.map((t, i) => (
+          <div key={t} className="rounded-xl border border-white/20 bg-white/15 p-2.5 backdrop-blur-sm">
+            <div className="text-white/85">{t}</div>
+            <div className="mt-2 h-1.5 rounded-full bg-white/20">
+              <div className="h-full rounded-full bg-white" style={{ width: `${widths[i]}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 space-y-1.5">
+        {[0, 1].map((i) => (
+          <div
             key={i}
-            x1={x1}
-            y1={y1}
-            x2={x2}
-            y2={y2}
-            stroke="#475569"
-            strokeWidth="1.5"
-          />
+            className="flex items-center justify-between rounded-xl border border-white/15 bg-white/10 px-3 py-2"
+          >
+            <div className="h-1.5 w-20 rounded-full bg-white/50" />
+            <div className="h-1.5 w-10 rounded-full bg-emerald-300" />
+          </div>
         ))}
-        {boxes.map((b) => (
-          <g key={b.label}>
-            <rect
-              x={b.x}
-              y={b.y}
-              width="86"
-              height="30"
-              rx="7"
-              fill="#0f1b33"
-              stroke="#38bdf8"
-              strokeOpacity="0.45"
-            />
-            <text
-              x={b.x + 43}
-              y={b.y + 19}
-              textAnchor="middle"
-              fontSize="9.5"
-              fill="#cbd5e1"
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-            >
-              {b.label}
-            </text>
-          </g>
-        ))}
-      </svg>
+      </div>
     </div>
   );
 }
 
 function ProjectVisual({ project }) {
-  const { light } = useT();
   return (
-    <div
-      className={cn(
-        "relative h-64 overflow-hidden rounded-[1.5rem] border md:h-80",
-        light ? "border-white/70" : "border-white/10"
-      )}
-    >
+    <div className="aspect-[16/10] w-full overflow-hidden rounded-[1.4rem] ring-1 ring-black/5 dark:ring-white/10">
       {project.visual === "probe" && <ProbeVisual />}
       {project.visual === "school" && <SchoolVisual />}
       {project.visual === "image" && (
@@ -1088,366 +1279,532 @@ function ProjectVisual({ project }) {
           src={project.image}
           alt={project.imageAlt}
           loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover object-top"
         />
       )}
     </div>
   );
 }
 
-function FeaturedProject({ project, flip }) {
-  const { light, muted, faint } = useT();
+/* -------------------------------------------------------------------------- */
+/*  Sections                                                                  */
+/* -------------------------------------------------------------------------- */
+
+function Hero({ onNavigate }) {
+  const { muted, light } = useT();
+  const latest = EXPERIENCE[0];
 
   return (
-    <GlassCard className="p-5 md:p-8">
-      <div className="grid items-center gap-8 lg:grid-cols-2">
-        <div className={cn(flip && "lg:order-2")}>
-          <ProjectVisual project={project} />
+    <section
+      id="home"
+      className="relative flex min-h-[100svh] scroll-mt-24 items-center pb-28 pt-28 md:pb-16 md:pt-32"
+    >
+      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
+          <HeroReveal index={0}>
+            <span className="glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm">
+              <span className="relative z-10 flex items-center gap-2">
+                <i className="ga-pulse inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                Open to new opportunities
+              </span>
+            </span>
+          </HeroReveal>
+
+          <HeroReveal index={1}>
+            <h1 className="mt-6 text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+              Godwin Ashiekaa
+            </h1>
+          </HeroReveal>
+
+          <HeroReveal index={2}>
+            <p
+              className={cn(
+                "mt-5 bg-gradient-to-r bg-clip-text text-xl font-medium text-transparent sm:text-2xl",
+                light
+                  ? "from-blue-600 via-indigo-500 to-fuchsia-500"
+                  : "from-sky-300 via-indigo-300 to-fuchsia-300"
+              )}
+            >
+              Frontend developer building fast, clear, well-crafted web products.
+            </p>
+          </HeroReveal>
+
+          <HeroReveal index={3}>
+            <p className={cn("mt-5 max-w-xl text-base leading-8 sm:text-lg", muted)}>
+              I am an Information Technology student at Bayero University Kano who
+              builds client and product interfaces with React, Next.js, and
+              TypeScript.
+            </p>
+          </HeroReveal>
+
+          <HeroReveal index={4} className="mt-8 flex flex-wrap gap-3">
+            <Btn
+              href="#projects"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("projects");
+              }}
+            >
+              View projects
+            </Btn>
+            <Btn href={RESUME_HREF} download variant="ghost">
+              <DownloadIcon />
+              Download résumé
+            </Btn>
+            <Btn
+              href="#contact"
+              variant="ghost"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("contact");
+              }}
+            >
+              Contact me
+            </Btn>
+          </HeroReveal>
         </div>
 
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Badge tone={project.badge.tone}>{project.badge.label}</Badge>
-            {project.note && (
-              <span className={cn("text-sm", faint)}>{project.note}</span>
-            )}
-          </div>
-
-          <h3 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {project.title}
-          </h3>
-          <p className={cn("leading-8", muted)}>{project.summary}</p>
-
-          <ul className={cn("space-y-2.5 text-[15px] leading-7", muted)}>
-            {project.highlights.map((item) => (
-              <li key={item} className="flex gap-3">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "mt-3 h-1 w-1 shrink-0 rounded-full",
-                    light ? "bg-slate-500" : "bg-slate-400"
-                  )}
-                />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-
-          <TagList tags={project.tags} />
-
-          {project.links.length > 0 && (
-            <div className="flex flex-wrap gap-3">
-              {project.links.map((l) => (
-                <ExternalLink
-                  key={l.href}
-                  href={l.href}
-                  label={`${project.title}: ${l.label}`}
-                  variant={l.variant}
-                >
-                  {l.label}
-                </ExternalLink>
-              ))}
+        <HeroReveal index={3} className="hidden lg:block">
+          <div className="relative mx-auto max-w-sm space-y-5">
+            <div className="ga-float">
+              <GlassCard radius="rounded-[1.8rem]" className="p-6">
+                <p className={cn("text-sm", muted)}>Most recent role</p>
+                <p className="mt-1 text-lg font-semibold">{latest.role}</p>
+                <p className={cn("text-sm", muted)}>{latest.org}</p>
+              </GlassCard>
             </div>
-          )}
-        </div>
+            <div className="ga-float-slow ml-8">
+              <GlassCard radius="rounded-[1.8rem]" className="p-6">
+                <p className={cn("text-sm", muted)}>Studying</p>
+                <p className="mt-1 text-lg font-semibold">{EDUCATION.degree}</p>
+                <p className={cn("text-sm", muted)}>{EDUCATION.school}</p>
+              </GlassCard>
+            </div>
+            <div className="ga-float">
+              <GlassCard radius="rounded-[1.8rem]" className="p-6">
+                <p className={cn("text-sm", muted)}>Based in</p>
+                <p className="mt-1 text-lg font-semibold">Kano, Nigeria</p>
+                <p className={cn("text-sm", muted)}>Open to remote work</p>
+              </GlassCard>
+            </div>
+          </div>
+        </HeroReveal>
       </div>
-    </GlassCard>
+    </section>
   );
 }
 
-function MoreProjects() {
-  const { light, muted, faint, divide } = useT();
+function About() {
+  const { muted } = useT();
+  const projectCount = FEATURED.length + MORE.length;
+  const toolCount = SKILLS.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <ul className={cn("divide-y", divide)}>
-      {MORE.map((p) => (
-        <li
-          key={p.title}
-          className="group grid gap-5 py-7 sm:grid-cols-[13rem_1fr] md:grid-cols-[15rem_1fr_auto] md:items-center md:gap-8"
-        >
-          <div
-            className={cn(
-              "h-36 overflow-hidden rounded-2xl border",
-              light ? "border-white/70" : "border-white/10"
+    <Section
+      id="about"
+      title="About"
+      blurb="A student developer who ships real work alongside his degree."
+    >
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Reveal>
+          <GlassCard className="h-full p-7 md:p-9">
+            <div className={cn("space-y-5 leading-8", muted)}>
+              <p>
+                I am a third-year Information Technology student at Bayero
+                University Kano, based in Kano, Nigeria. Alongside my degree I
+                build websites and web apps for clients and for my own portfolio.
+              </p>
+              <p>
+                My day-to-day stack is React, Next.js, TypeScript, and
+                TailwindCSS, backed by Node.js and PostgreSQL or MongoDB when a
+                project needs its own API and database. I care about responsive
+                layouts, clear interfaces, and code that is easy to extend.
+              </p>
+              <p>
+                I have led product development for an early-stage data company
+                and completed industrial training at a broadband provider, so I
+                am used to working with real requirements and real deadlines.
+              </p>
+            </div>
+          </GlassCard>
+        </Reveal>
+
+        <div className="grid gap-6">
+          <Reveal delay={0.08}>
+            <GlassCard radius="rounded-[1.8rem]" className="p-6">
+              <dl className="grid grid-cols-3 gap-4 text-center">
+                {[
+                  [projectCount, "Projects"],
+                  [EXPERIENCE.length, "Roles"],
+                  [toolCount, "Tools"],
+                ].map(([n, label]) => (
+                  <div key={label}>
+                    <dt className={cn("text-sm", muted)}>{label}</dt>
+                    <dd className="mt-1 text-3xl font-semibold">{n}</dd>
+                  </div>
+                ))}
+              </dl>
+            </GlassCard>
+          </Reveal>
+
+          <Reveal delay={0.16}>
+            <GlassCard radius="rounded-[1.8rem]" className="p-6">
+              <p className="text-lg font-semibold">{EDUCATION.degree}</p>
+              <p className={cn("mt-1 text-sm", muted)}>
+                {EDUCATION.school}, {EDUCATION.period}
+              </p>
+              <div className="mt-4">
+                <TagList tags={EDUCATION.coursework} />
+              </div>
+            </GlassCard>
+          </Reveal>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function Experience() {
+  const { muted, faint, accent } = useT();
+  return (
+    <Section
+      id="experience"
+      title="Experience"
+      blurb="Product leadership and industrial training, with independent engineering work throughout."
+    >
+      <ol className="relative space-y-6 pl-8 md:pl-10">
+        <div
+          aria-hidden="true"
+          className="absolute bottom-3 left-[5px] top-3 w-px bg-gradient-to-b from-blue-400/70 via-indigo-400/40 to-transparent md:left-[7px]"
+        />
+        {EXPERIENCE.map((job, i) => (
+          <li key={job.role} className="relative">
+            <span
+              aria-hidden="true"
+              className="absolute -left-8 top-9 h-[11px] w-[11px] rounded-full bg-blue-500 shadow-[0_0_0_5px_rgba(59,130,246,0.22)] md:-left-10 md:h-[15px] md:w-[15px]"
+            />
+            <Reveal delay={i * 0.08}>
+              <GlassCard interactive radius="rounded-[1.8rem]" className="p-6 md:p-8">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                  <div>
+                    <h3 className="text-xl font-semibold md:text-2xl">{job.role}</h3>
+                    <p className={cn("mt-1 font-medium", accent)}>{job.org}</p>
+                  </div>
+                  <div className={cn("text-sm md:text-right", faint)}>
+                    <p>{job.period}</p>
+                    <p>{job.place}</p>
+                  </div>
+                </div>
+                <ul className={cn("mt-5 space-y-3 leading-7", muted)}>
+                  {job.points.map((p) => (
+                    <li key={p} className="flex gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="mt-3 h-1.5 w-1.5 flex-none rounded-full bg-blue-500"
+                      />
+                      <span>{p}</span>
+                    </li>
+                  ))}
+                </ul>
+              </GlassCard>
+            </Reveal>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
+function FeaturedCard({ project, index }) {
+  const { muted, faint } = useT();
+  const flip = index % 2 === 1;
+  return (
+    <Reveal>
+      <GlassCard interactive className="p-4 md:p-6">
+        <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-10">
+          <div className={cn(flip && "lg:order-2")}>
+            <ProjectVisual project={project} />
+          </div>
+          <div className="px-1 pb-2 md:px-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={project.badge.tone}>{project.badge.label}</Badge>
+              <span className={cn("text-sm", faint)}>{project.note}</span>
+            </div>
+            <h3 className="mt-4 text-2xl font-semibold leading-tight md:text-3xl">
+              {project.title}
+            </h3>
+            <p className={cn("mt-3 leading-7", muted)}>{project.summary}</p>
+            <ul className={cn("mt-5 space-y-2.5 text-[0.95rem] leading-7", muted)}>
+              {project.highlights.map((h) => (
+                <li key={h} className="flex gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="mt-3 h-1.5 w-1.5 flex-none rounded-full bg-blue-500"
+                  />
+                  <span>{h}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6">
+              <TagList tags={project.tags} />
+            </div>
+            {project.links.length > 0 && (
+              <div className="mt-6 flex flex-wrap gap-3">
+                {project.links.map((l) => (
+                  <ExternalLink key={l.href} href={l.href} label={l.label} variant="ghost">
+                    {l.label}
+                  </ExternalLink>
+                ))}
+              </div>
             )}
-          >
+          </div>
+        </div>
+      </GlassCard>
+    </Reveal>
+  );
+}
+
+function MoreCard({ project, index }) {
+  const { muted } = useT();
+  return (
+    <Reveal delay={Math.min(index * 0.07, 0.28)} className="h-full">
+      <GlassCard interactive radius="rounded-[1.8rem]" className="h-full">
+        <div className="flex h-full flex-col p-4">
+          <div className="aspect-[16/10] overflow-hidden rounded-[1.2rem] bg-slate-300/30 ring-1 ring-black/5 dark:ring-white/10">
             <img
-              src={p.image}
-              alt={`${p.title} preview`}
+              src={project.image}
+              alt={`${project.title} preview`}
               loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              className="h-full w-full object-cover object-top transition duration-700 ease-out hover:scale-[1.04]"
             />
           </div>
-
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <h4 className="text-lg font-semibold">{p.title}</h4>
-              <Badge tone={p.badge.tone}>{p.badge.label}</Badge>
+          <div className="flex flex-1 flex-col px-1.5 pb-1.5 pt-5">
+            <div>
+              <Badge tone={project.badge.tone}>{project.badge.label}</Badge>
             </div>
-            <p className={cn("max-w-xl text-[15px] leading-7", muted)}>
-              {p.summary}
+            <h3 className="mt-3 text-xl font-semibold leading-snug">{project.title}</h3>
+            <p className={cn("mt-2 flex-1 text-[0.95rem] leading-7", muted)}>
+              {project.summary}
             </p>
-            <p className={cn("text-sm", faint)}>{p.tags.join(", ")}</p>
+            <div className="mt-4">
+              <TagList tags={project.tags} />
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <ExternalLink href={project.live} label={`View ${project.title} live`}>
+                Live site
+              </ExternalLink>
+              <ExternalLink
+                href={project.repo}
+                label={`View ${project.title} source code on GitHub`}
+                variant="ghost"
+              >
+                Code
+              </ExternalLink>
+            </div>
           </div>
-
-          <div className="flex flex-wrap gap-3 sm:col-span-2 md:col-span-1 md:flex-col md:items-stretch">
-            <ExternalLink href={p.live} label={`${p.title}: live site`}>
-              Live site
-            </ExternalLink>
-            <ExternalLink
-              href={p.repo}
-              label={`${p.title}: source code on GitHub`}
-              variant="secondary"
-            >
-              Source
-            </ExternalLink>
-          </div>
-        </li>
-      ))}
-    </ul>
+        </div>
+      </GlassCard>
+    </Reveal>
   );
 }
 
 function Projects() {
   return (
-    <section id="projects" className="scroll-mt-28 px-4 md:px-8">
-      <div className="mx-auto max-w-6xl space-y-10">
-        <SectionHead
-          title="Things I’ve built"
-          blurb="Products and systems I’m working on now, followed by shipped sites and frontend builds you can open."
-        />
-
-        <div className="space-y-8">
-          {FEATURED.map((project, i) => (
-            <FeaturedProject key={project.id} project={project} flip={i % 2 === 1} />
-          ))}
-        </div>
-
-        <div className="space-y-2 pt-6">
-          <h3 className="text-2xl font-semibold tracking-tight">
-            More builds
-          </h3>
-          <MoreProjects />
-        </div>
+    <Section
+      id="projects"
+      title="Projects"
+      blurb="Client work, products in progress, and focused builds."
+    >
+      <div className="space-y-8 md:space-y-10">
+        {FEATURED.map((p, i) => (
+          <FeaturedCard key={p.id} project={p} index={i} />
+        ))}
       </div>
-    </section>
+
+      <Reveal className="mt-16 md:mt-20">
+        <h3 className="text-2xl font-semibold md:text-3xl">More work</h3>
+      </Reveal>
+      <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {MORE.map((p, i) => (
+          <MoreCard key={p.title} project={p} index={i} />
+        ))}
+      </div>
+    </Section>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Skills                                                                    */
-/* -------------------------------------------------------------------------- */
-
 function Skills() {
-  const { line } = useT();
-
   return (
-    <section id="skills" className="scroll-mt-28 px-4 md:px-8">
-      <div className="mx-auto max-w-6xl space-y-10">
-        <SectionHead title="What I work with" />
-
-        <div className="grid gap-x-12 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
-          {SKILLS.map((group) => (
-            <div key={group.title} className={cn("border-t pt-5", line)}>
+    <Section
+      id="skills"
+      title="Skills"
+      blurb="The tools I use to design, build, test, and ship."
+    >
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {SKILLS.map((group, i) => (
+          <Reveal key={group.title} delay={Math.min(i * 0.07, 0.3)}>
+            <GlassCard interactive radius="rounded-[1.8rem]" className="h-full p-6">
               <h3 className="text-lg font-semibold">{group.title}</h3>
               <div className="mt-4">
                 <TagList tags={group.items} />
               </div>
-            </div>
-          ))}
-        </div>
+            </GlassCard>
+          </Reveal>
+        ))}
       </div>
-    </section>
+    </Section>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Contact                                                                   */
-/* -------------------------------------------------------------------------- */
+function ContactRow({ label, value, href, external = true }) {
+  const { faint } = useT();
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className="group flex items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 transition duration-300 hover:brightness-110"
+      style={{ background: "var(--chip-bg)", borderColor: "var(--chip-border)" }}
+    >
+      <span className="min-w-0">
+        <span className={cn("block text-xs", faint)}>{label}</span>
+        <span className="block truncate text-[0.95rem] font-medium">{value}</span>
+      </span>
+      <span className="flex-none transition duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+        <ArrowUpRight />
+      </span>
+    </a>
+  );
+}
 
-function ContactForm() {
-  const { light, muted } = useT();
+function Contact() {
+  const { muted, light } = useT();
   const [status, setStatus] = useState("idle");
 
-  const field = cn(
-    "mt-2 w-full rounded-2xl border px-4 py-3 text-sm backdrop-blur-xl transition duration-300",
-    light
-      ? "border-white/70 bg-white/45 text-slate-900 placeholder:text-slate-500 focus:border-blue-400 focus:bg-white/70"
-      : "border-white/15 bg-white/[0.06] text-white placeholder:text-slate-400 focus:border-blue-400/60 focus:bg-white/10"
-  );
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (status === "sending") return;
+    const form = e.currentTarget;
     setStatus("sending");
     try {
-      const res = await fetch("https://formspree.io/f/mdkaloln", {
+      const res = await fetch(FORMSPREE_URL, {
         method: "POST",
-        body: new FormData(form),
         headers: { Accept: "application/json" },
+        body: new FormData(form),
       });
       if (res.ok) {
+        setStatus("success");
         form.reset();
-        setStatus("sent");
       } else {
         setStatus("error");
       }
     } catch {
       setStatus("error");
     }
-  }
+  };
 
   return (
-    <GlassCard className="p-6 md:p-8">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="name" className="text-sm font-medium">
-              Name
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              required
-              autoComplete="name"
-              placeholder="Your name"
-              className={field}
-            />
-          </div>
-          <div>
-            <label htmlFor="email" className="text-sm font-medium">
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@company.com"
-              className={field}
-            />
-          </div>
-        </div>
+    <Section
+      id="contact"
+      title="Contact"
+      blurb="Have a project, a role, or a question? Send a message and I will reply by email."
+    >
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Reveal className="lg:col-span-2">
+          <GlassCard className="h-full p-6 md:p-8">
+            <div className="space-y-3">
+              <ContactRow label="Email" value={EMAIL} href={`mailto:${EMAIL}`} external={false} />
+              <ContactRow label="GitHub" value="github.com/Godwinash" href={GITHUB} />
+              <ContactRow label="LinkedIn" value="Godwin Ashiekaa" href={LINKEDIN} />
+            </div>
+            <div className="mt-6">
+              <Btn href={RESUME_HREF} download variant="ghost" className="w-full">
+                <DownloadIcon />
+                Download résumé
+              </Btn>
+            </div>
+            <p className={cn("mt-5 text-sm leading-6", muted)}>
+              Based in Kano, Nigeria, and available for remote work.
+            </p>
+          </GlassCard>
+        </Reveal>
 
-        <div>
-          <label htmlFor="message" className="text-sm font-medium">
-            Message
-          </label>
-          <textarea
-            id="message"
-            name="message"
-            rows={6}
-            required
-            placeholder="What role or project did you have in mind?"
-            className={cn(field, "resize-none")}
-          />
-        </div>
-
-        <input
-          type="text"
-          name="_gotcha"
-          tabIndex={-1}
-          autoComplete="off"
-          className="hidden"
-        />
-
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="submit"
-            disabled={status === "sending"}
-            className={cn(btnPrimary(light), "disabled:opacity-60")}
-          >
-            {status === "sending" ? "Sending…" : "Send message"}
-          </button>
-          <p role="status" aria-live="polite" className={cn("text-sm", muted)}>
-            {status === "sent" &&
-              "Message sent. I’ll reply to the email you provided."}
-            {status === "error" &&
-              `That didn’t send. Try again, or email ${EMAIL} directly.`}
-          </p>
-        </div>
-      </form>
-    </GlassCard>
-  );
-}
-
-function Contact() {
-  const { light, faint, line, divide } = useT();
-
-  const details = [
-    ["Email", EMAIL, `mailto:${EMAIL}`],
-    ["GitHub", "github.com/Godwinash", GITHUB],
-    ["LinkedIn", "linkedin.com/in/godwin-ashiekaa", LINKEDIN],
-    ["Location", "Kano, Nigeria", null],
-  ];
-
-  return (
-    <section id="contact" className="scroll-mt-28 px-4 md:px-8">
-      <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="space-y-8">
-          <SectionHead
-            title="Get in touch"
-            blurb="Hiring, or have a project in mind? Send a message and I’ll get back to you."
-          />
-
-          <dl className={cn("divide-y border-y", line, divide)}>
-            {details.map(([label, text, href]) => (
-              <div
-                key={label}
-                className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4"
-              >
-                <dt className={cn("text-sm", faint)}>{label}</dt>
-                <dd>
-                  {href ? (
-                    <a
-                      href={href}
-                      target={href.startsWith("http") ? "_blank" : undefined}
-                      rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {text}
-                    </a>
-                  ) : (
-                    text
-                  )}
-                </dd>
+        <Reveal delay={0.08} className="lg:col-span-3">
+          <GlassCard className="p-6 md:p-8">
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate={false}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-medium">
+                  Name
+                  <input
+                    name="name"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    placeholder="Your name"
+                    className="ga-field mt-2"
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Email
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    className="ga-field mt-2"
+                  />
+                </label>
               </div>
-            ))}
-          </dl>
+              <label className="block text-sm font-medium">
+                Message
+                <textarea
+                  name="message"
+                  required
+                  rows={6}
+                  placeholder="Tell me about your project or role"
+                  className="ga-field mt-2 resize-y"
+                />
+              </label>
 
-          <a href="/documents/Godwin-Ashiekaa.pdf" download className={btnGhost(light)}>
-            <DownloadIcon />
-            Download résumé
-          </a>
-        </div>
-
-        <ContactForm />
+              <div className="flex flex-wrap items-center gap-4">
+                <Btn type="submit" disabled={status === "sending"}>
+                  {status === "sending" ? "Sending…" : "Send message"}
+                </Btn>
+                <p role="status" aria-live="polite" className="text-sm">
+                  {status === "success" && (
+                    <span className={light ? "text-emerald-700" : "text-emerald-300"}>
+                      Message sent. I will get back to you soon.
+                    </span>
+                  )}
+                  {status === "error" && (
+                    <span className={light ? "text-rose-700" : "text-rose-300"}>
+                      Message not sent. Check your connection and try again, or email me directly.
+                    </span>
+                  )}
+                </p>
+              </div>
+            </form>
+          </GlassCard>
+        </Reveal>
       </div>
-    </section>
+    </Section>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Footer                                                                    */
-/* -------------------------------------------------------------------------- */
-
-function Footer() {
-  const { faint, line } = useT();
+function Footer({ onNavigate }) {
+  const { faint } = useT();
   return (
-    <footer className="relative z-10 px-4 pb-28 pt-4 md:px-8 md:pb-12">
-      <div
-        className={cn(
-          "mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t pt-6 text-sm",
-          line,
-          faint
-        )}
-      >
-        <p>© {new Date().getFullYear()} Godwin Ashiekaa</p>
-        <a href="#home" className="underline-offset-4 hover:underline">
+    <footer className="px-5 pb-32 pt-6 md:px-8 md:pb-12">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm">
+        <p className={faint}>© {new Date().getFullYear()} Godwin Ashiekaa</p>
+        <a
+          href="#home"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate("home");
+          }}
+          className={cn("transition duration-300 hover:opacity-70", faint)}
+        >
           Back to top
         </a>
       </div>
@@ -1460,101 +1817,35 @@ function Footer() {
 /* -------------------------------------------------------------------------- */
 
 export default function App() {
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem("ga-theme");
-      if (saved === "light" || saved === "dark") return saved;
-    } catch {
-      /* storage unavailable, fall through */
-    }
-    return getThemeByHour(new Date().getHours());
-  });
-  const [activeSection, setActiveSection] = useState("home");
-
+  const [theme, toggleTheme] = useTheme();
   const tokens = useMemo(() => makeTokens(theme), [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === "light" ? "dark" : "light";
-      try {
-        localStorage.setItem("ga-theme", next);
-      } catch {
-        /* storage unavailable, theme still switches for this visit */
-      }
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.style.colorScheme = theme;
-  }, [theme]);
-
-  useEffect(() => {
-    const sections = NAV.map((item) => document.getElementById(item.id)).filter(
-      Boolean
-    );
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length > 0) setActiveSection(visible[0].target.id);
-      },
-      {
-        threshold: [0.2, 0.35, 0.5, 0.65],
-        rootMargin: "-20% 0px -35% 0px",
-      }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
+  const ids = useMemo(() => NAV.map((n) => n.id), []);
+  const { active, goTo } = useScrollSpy(ids);
 
   return (
     <ThemeCtx.Provider value={tokens}>
       <style>{GLOBAL_CSS}</style>
-
       <div
-        className={cn(
-          "isolate min-h-screen overflow-x-hidden transition-colors duration-700",
-          tokens.light ? "bg-[#eef6ff] text-slate-900" : "bg-[#07101f] text-white"
-        )}
+        className="ga-root relative isolate min-h-screen overflow-x-clip antialiased"
+        data-theme={theme}
         style={{ fontFamily: FONT_STACK }}
       >
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-sm focus:text-white"
-        >
-          Skip to content
-        </a>
-
-        <div
-          aria-hidden="true"
-          className={cn(
-            "fixed inset-0 -z-20 transition-opacity duration-700",
-            tokens.light
-              ? "bg-[radial-gradient(circle_at_top_left,rgba(96,165,250,0.20),transparent_28%),radial-gradient(circle_at_82%_12%,rgba(168,85,247,0.10),transparent_18%),radial-gradient(circle_at_50%_100%,rgba(255,255,255,0.7),transparent_35%),linear-gradient(180deg,#f7fbff_0%,#e8f3ff_44%,#edf6ff_100%)]"
-              : "bg-[radial-gradient(circle_at_top_left,rgba(59,130,246,0.20),transparent_18%),radial-gradient(circle_at_80%_10%,rgba(168,85,247,0.14),transparent_20%),radial-gradient(circle_at_50%_100%,rgba(15,23,42,0.35),transparent_35%),linear-gradient(180deg,#040816_0%,#091529_45%,#0a1120_100%)]"
-          )}
+        <ScrollProgress />
+        <Background />
+        <Navbar
+          activeSection={active}
+          onNavigate={goTo}
+          onToggleTheme={toggleTheme}
         />
-
-        <BubbleField />
-        <Navbar activeSection={activeSection} onToggleTheme={toggleTheme} />
-
-        <main
-          id="main"
-          className="relative z-10 space-y-28 pb-24 md:space-y-36 md:pb-32"
-        >
-          <Hero />
+        <main>
+          <Hero onNavigate={goTo} />
           <About />
           <Experience />
           <Projects />
           <Skills />
           <Contact />
         </main>
-
-        <Footer />
+        <Footer onNavigate={goTo} />
       </div>
     </ThemeCtx.Provider>
   );
