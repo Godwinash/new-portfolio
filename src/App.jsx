@@ -68,7 +68,7 @@ const EXPERIENCE = [
 const EDUCATION = {
   degree: "B.Sc Information Technology",
   school: "Bayero University Kano",
-  period: "2024 to 2027, in progress",
+  period: "2023 to 2027, in progress",
   coursework: [
     "Software Engineering",
     "Systems Analysis and Design",
@@ -93,7 +93,7 @@ const PROJECTS = [
     image: "/images/checkit.png",
     imageAlt: "Checkit Product Explorer interface",
     title: "Checkit Product Explorer",
-    badge: { label: "Frontend assessment", tone: "slate" },
+    badge: { label: "Frontend assessment live", tone: "green },
     note: "Mid-level frontend role",
     summary:
       "A product exploration interface built as a frontend assessment for a mid-level frontend role, focused on clean data presentation, responsive layout, and polish.",
@@ -112,8 +112,8 @@ const PROJECTS = [
     id: "forensic-probe",
     visual: "probe",
     title: "Forensic Probe Dashboard",
-    badge: { label: "Client project", tone: "slate" },
-    note: "African Data Strategist. The public demo runs on simulated data.",
+    badge: { label: "Company's site", tone: "slate" },
+    note: "African Data Strategist. Private and published",
     summary:
       "An executive dashboard for monitoring high-velocity operational and financial data, built to surface anomalies and potential data or revenue leakage.",
     highlights: [
@@ -122,10 +122,10 @@ const PROJECTS = [
       "High-contrast dark interface, structured to connect to more data sources and forensic workflows.",
     ],
     tags: ["React", "Recharts", "Data visualization", "Real-time monitoring", "Dark UI"],
-    links: [
+    /*links: [
       { label: "Live demo", href: "https://forensic-probe.vercel.app" },
       { label: "Code", href: "https://github.com/Godwinash/forensic-probe" },
-    ],
+    ],*/
   },
   {
     id: "cedar-ppsis",
@@ -149,8 +149,8 @@ const PROJECTS = [
     image: "/images/agencyflow.png",
     imageAlt: "AgencyFlow CRM dashboard preview",
     title: "AgencyFlow CRM",
-    badge: { label: "In progress", tone: "blue" },
-    note: "Private build, not yet published",
+    badge: { label: "Live site", tone: "green" },
+    note: "Private build, already published",
     summary:
       "A client and workflow management system for agencies to organize tasks, track business income, and monitor client engagement.",
     highlights: [
@@ -187,7 +187,7 @@ const SKILLS = [
   },
   {
     title: "Backend and APIs",
-    items: ["Node.js", "Express.js", "REST APIs", "GraphQL", "JWT authentication"],
+    items: ["Python", "Node.js", "Express.js", "REST APIs", "GraphQL", "JWT authentication"],
   },
   {
     title: "Databases",
@@ -1516,7 +1516,7 @@ function About() {
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
         <Reveal className="lg:col-span-7">
           <p className="text-[1.65rem] font-medium leading-[1.25] tracking-[-0.03em] sm:text-4xl sm:leading-[1.2]">
-            I am a third-year Information Technology student at Bayero University
+            I am a fourth-year Information Technology student at Bayero University
             Kano. I build interfaces for clients and for products of my own, and I
             have led product development at an early-stage data company.
           </p>
