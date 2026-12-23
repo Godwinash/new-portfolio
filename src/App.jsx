@@ -93,7 +93,7 @@ const PROJECTS = [
     image: "/images/checkit.png",
     imageAlt: "Checkit Product Explorer interface",
     title: "Checkit Product Explorer",
-    badge: { label: "Frontend assessment live", tone: "green },
+    badge: { label: "Frontend assessment live", tone: "green" },
     note: "Mid-level frontend role",
     summary:
       "A product exploration interface built as a frontend assessment for a mid-level frontend role, focused on clean data presentation, responsive layout, and polish.",
