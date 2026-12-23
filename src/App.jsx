@@ -122,10 +122,7 @@ const PROJECTS = [
       "High-contrast dark interface, structured to connect to more data sources and forensic workflows.",
     ],
     tags: ["React", "Recharts", "Data visualization", "Real-time monitoring", "Dark UI"],
-    /*links: [
-      { label: "Live demo", href: "https://forensic-probe.vercel.app" },
-      { label: "Code", href: "https://github.com/Godwinash/forensic-probe" },
-    ],*/
+    links: [],
   },
   {
     id: "cedar-ppsis",
