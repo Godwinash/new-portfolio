@@ -112,7 +112,7 @@ const PROJECTS = [
     id: "forensic-probe",
     visual: "probe",
     title: "Forensic Probe Dashboard",
-    badge: { label: "Company's site", tone: "slate" },
+    badge: { label: "Company's site", tone: "green" },
     note: "African Data Strategist. Private and published",
     summary:
       "An executive dashboard for monitoring high-velocity operational and financial data, built to surface anomalies and potential data or revenue leakage.",
