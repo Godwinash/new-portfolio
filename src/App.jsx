@@ -3,24 +3,27 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import {
+  animate,
   motion,
+  useMotionValue,
   useReducedMotion,
-  useScroll,
   useSpring,
 } from "framer-motion";
 
 /* -------------------------------------------------------------------------- */
-/*  Constants and content                                                     */
+/*  Content                                                                   */
 /* -------------------------------------------------------------------------- */
 
 const EASE = [0.22, 1, 0.36, 1];
 const FONT_STACK =
-  '"Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+  '"Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
 
 const RESUME_HREF = "/documents/Godwin-Ashiekaa.pdf";
 const FORMSPREE_URL = "https://formspree.io/f/mdkaloln";
@@ -74,13 +77,42 @@ const EDUCATION = {
   ],
 };
 
-const FEATURED = [
+/*
+  Five projects, chosen for frontend and product roles:
+  - Checkit: the cleanest proof of engineering habits (SSR, URL state, tests)
+  - Forensic Probe: real client work, live, with a public repo
+  - Cedar PPSIS: system and database design at school-management scale
+  - AgencyFlow: full-stack auth and role-based access
+  - Lamisking: a shipped client site
+*/
+const PROJECTS = [
+  {
+    id: "checkit",
+    visual: "image",
+    image: "/images/checkit.png",
+    imageAlt: "Checkit Product Explorer interface",
+    title: "Checkit Product Explorer",
+    badge: { label: "Frontend assessment", tone: "slate" },
+    note: "Mid-level frontend role",
+    summary:
+      "A product exploration interface built as a frontend assessment for a mid-level frontend role, focused on clean data presentation, responsive layout, and polish.",
+    highlights: [
+      "Server-rendered listings and detail pages, with debounced search, category filter, and pagination held in the URL so every view can be shared.",
+      "Loading skeletons, empty states, and error handling on a grid that adapts from phone to desktop.",
+      "Strict TypeScript, a central API layer, cached fetches, and component tests with Vitest.",
+    ],
+    tags: ["Next.js", "TypeScript", "TailwindCSS", "Vitest", "Vercel"],
+    links: [
+      { label: "Live site", href: "https://frontend-assessment-godwin.vercel.app" },
+      { label: "Code", href: "https://github.com/Godwinash/frontend-assessment-godwin" },
+    ],
+  },
   {
     id: "forensic-probe",
     visual: "probe",
     title: "Forensic Probe Dashboard",
     badge: { label: "Client project", tone: "slate" },
-    note: "Built at African Data Strategist",
+    note: "African Data Strategist. The public demo runs on simulated data.",
     summary:
       "An executive dashboard for monitoring high-velocity operational and financial data, built to surface anomalies and potential data or revenue leakage.",
     highlights: [
@@ -88,8 +120,11 @@ const FEATURED = [
       "Interactive visualizations and monitoring views designed for fast executive decisions.",
       "High-contrast dark interface, structured to connect to more data sources and forensic workflows.",
     ],
-    tags: ["Dashboard", "Data visualization", "Real-time monitoring", "Dark UI"],
-    links: [],
+    tags: ["React", "Recharts", "Data visualization", "Real-time monitoring", "Dark UI"],
+    links: [
+      { label: "Live demo", href: "https://forensic-probe.vercel.app" },
+      { label: "Code", href: "https://github.com/Godwinash/forensic-probe" },
+    ],
   },
   {
     id: "cedar-ppsis",
@@ -119,80 +154,35 @@ const FEATURED = [
       "A client and workflow management system for agencies to organize tasks, track business income, and monitor client engagement.",
     highlights: [
       "Dashboards for tracking client interactions, leads, and project tasks.",
-      "JWT authentication, API communication, and structured data management.",
+      "JWT authentication with role-based access for admins and staff, plus structured data management.",
       "Architecture planned to grow into analytics and automation features.",
     ],
     tags: ["React", "TailwindCSS", "Node.js", "JWT", "MongoDB", "Vite"],
     links: [],
   },
-];
-
-const MORE = [
   {
-    title: "Checkit Product Explorer",
-    image: "/images/checkit.png",
-    badge: { label: "Frontend assessment", tone: "slate" },
-    summary:
-      "A product exploration interface built as a frontend assessment for a mid-level frontend role, focused on clean data presentation, responsive layout, and polish.",
-    tags: ["Next.js", "TypeScript", "TailwindCSS", "Vercel"],
-    live: "https://frontend-assessment-godwin.vercel.app",
-    repo: "https://github.com/Godwinash/frontend-assessment-godwin",
-  },
-  {
-    title: "Lamisking Pixiesalon and Spa",
+    id: "lamisking",
+    visual: "image",
     image: "/images/lamisking.png",
-    badge: { label: "Live", tone: "green" },
+    imageAlt: "Lamisking Pixiesalon and Spa website preview",
+    title: "Lamisking Pixiesalon and Spa",
+    badge: { label: "Live client site", tone: "green" },
+    note: "Wuse, Abuja",
     summary:
       "Website for a pixie-cut specialist salon and spa in Wuse, Abuja, presenting its story and services in a clean, responsive layout.",
+    highlights: [],
     tags: ["Next.js", "TypeScript", "TailwindCSS", "Vercel"],
-    live: "https://lamisking-pixiesalon.vercel.app/",
-    repo: "https://github.com/Godwinash/lamisking-pixiesalon",
-  },
-  {
-    title: "Cilantro Kano Restaurant",
-    image: "/images/cilantro-kano.png",
-    badge: { label: "Live", tone: "green" },
-    summary:
-      "A visually driven website for a Kano restaurant that presents the brand and atmosphere in a responsive layout.",
-    tags: ["React", "TailwindCSS", "Vite", "ESLint", "Vercel"],
-    live: "https://cilantro-kano.vercel.app/",
-    repo: "https://github.com/Godwinash/cilantro-kano",
-  },
-  {
-    title: "Travel Agency Demo",
-    image: "/images/travel-agency.png",
-    badge: { label: "Live", tone: "green" },
-    summary:
-      "Landing page for a travel agency with curated city highlights, a clean hero, and a fully responsive layout.",
-    tags: ["HTML", "CSS", "JavaScript"],
-    live: "https://godwinash.github.io/travel_agency_demo",
-    repo: "https://github.com/Godwinash/travel_agency_demo",
-  },
-  {
-    title: "Yum Brand Redesign",
-    image: "/images/yum-redesign.png",
-    badge: { label: "Redesign concept", tone: "slate" },
-    summary:
-      "A UI redesign concept for a fast-food brand with modern layouts, improved readability, and a cleaner interface.",
-    tags: ["HTML", "TailwindCSS", "JavaScript"],
-    live: "https://godwinash.github.io/yum-demo",
-    repo: "https://github.com/Godwinash/yum-demo",
+    links: [
+      { label: "Live site", href: "https://lamisking-pixiesalon.vercel.app/" },
+      { label: "Code", href: "https://github.com/Godwinash/lamisking-pixiesalon" },
+    ],
   },
 ];
 
 const SKILLS = [
   {
     title: "Frontend",
-    items: [
-      "React",
-      "Next.js",
-      "TypeScript",
-      "JavaScript",
-      "TailwindCSS",
-      "Vite",
-      "HTML5",
-      "CSS3",
-    ],
+    items: ["React", "Next.js", "TypeScript", "JavaScript", "TailwindCSS", "Vite", "HTML5", "CSS3"],
   },
   {
     title: "Backend and APIs",
@@ -208,15 +198,7 @@ const SKILLS = [
   },
   {
     title: "Tools",
-    items: [
-      "Git",
-      "GitHub",
-      "VS Code",
-      "Chrome DevTools",
-      "Postman",
-      "BrowserStack",
-      "Jira",
-    ],
+    items: ["Git", "GitHub", "VS Code", "Chrome DevTools", "Postman", "BrowserStack", "Jira"],
   },
   {
     title: "Architecture",
@@ -232,305 +214,561 @@ const SKILLS = [
 ];
 
 /* -------------------------------------------------------------------------- */
-/*  Helpers, theme tokens, global CSS                                         */
+/*  Environment and helpers                                                   */
 /* -------------------------------------------------------------------------- */
 
-const cn = (...classes) => classes.filter(Boolean).join(" ");
+const cn = (...c) => c.filter(Boolean).join(" ");
+const getThemeByHour = (h) => (h >= 7 && h < 19 ? "light" : "dark");
 
-const getThemeByHour = (hour) => (hour >= 7 && hour < 19 ? "light" : "dark");
+/*
+  Refraction uses an SVG displacement map inside backdrop-filter. Only
+  Chromium browsers can run url() filters on backdrop-filter, so everywhere
+  else the glass falls back to a clear blur with the same rim and shading.
+*/
+function detectRefraction() {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent;
+  const chromium =
+    /Chrome\/|Chromium\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  const reduced =
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
+  return chromium && !reduced;
+}
 
-function makeTokens(theme) {
-  const light = theme === "light";
+const EnvCtx = createContext({ theme: "light", canRefract: false });
+const useEnv = () => useContext(EnvCtx);
+
+/* -------------------------------------------------------------------------- */
+/*  Liquid glass engine                                                       */
+/* -------------------------------------------------------------------------- */
+
+/*
+  Builds a displacement map for a rounded rectangle (or circle) of w x h.
+  Near the edge ("bezel") each pixel samples from further inside the shape,
+  which bends whatever sits behind the glass the way a thick lens does.
+  `magnify` adds a gentle pull toward the centre for lens-style elements.
+  R and G carry the x and y offset (128 = no shift).
+*/
+function buildMap(w, h, radius, bezel, magnify) {
+  const k = Math.min(1, Math.sqrt(52000 / (w * h)));
+  const cw = Math.max(2, Math.round(w * k));
+  const ch = Math.max(2, Math.round(h * k));
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(cw, ch);
+  const data = img.data;
+
+  const hw = w / 2;
+  const hh = h / 2;
+  const rr = Math.min(radius, hw, hh);
+  const reach = Math.max(hw, hh);
+
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const px = (x + 0.5) / k - hw;
+      const py = (y + 0.5) / k - hh;
+      const qx = Math.abs(px) - (hw - rr);
+      const qy = Math.abs(py) - (hh - rr);
+      const ox = Math.max(qx, 0);
+      const oy = Math.max(qy, 0);
+      const out = Math.hypot(ox, oy);
+      const sd = out + Math.min(Math.max(qx, qy), 0) - rr;
+      const d = -sd;
+
+      let vx = 0;
+      let vy = 0;
+      if (d >= 0) {
+        let nx;
+        let ny;
+        if (qx > 0 && qy > 0) {
+          nx = (Math.sign(px) * ox) / out;
+          ny = (Math.sign(py) * oy) / out;
+        } else if (qx > qy) {
+          nx = Math.sign(px);
+          ny = 0;
+        } else {
+          nx = 0;
+          ny = Math.sign(py);
+        }
+        const t = Math.min(d / bezel, 1);
+        const pull = Math.pow(1 - t, 2.2);
+        vx -= nx * pull;
+        vy -= ny * pull;
+        if (magnify) {
+          vx -= (px / reach) * magnify;
+          vy -= (py / reach) * magnify;
+        }
+      }
+      vx = Math.max(-1, Math.min(1, vx));
+      vy = Math.max(-1, Math.min(1, vy));
+
+      const i = (y * cw + x) * 4;
+      data[i] = Math.round(128 + 127 * vx);
+      data[i + 1] = Math.round(128 + 127 * vy);
+      data[i + 2] = 128;
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL();
+}
+
+const CH_R = "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0";
+const CH_G = "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0";
+const CH_B = "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0";
+
+function useLiquid({ enabled, radius, bezel, depth, magnify, aberration, blur }) {
+  const { canRefract } = useEnv();
+  const raw = useId();
+  const id = `lg${raw.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const ref = useRef(null);
+  const [box, setBox] = useState(null);
+  const active = enabled && canRefract;
+
+  useLayoutEffect(() => {
+    if (!active) return undefined;
+    const el = ref.current;
+    if (!el) return undefined;
+    const read = () => {
+      const w = Math.round(el.offsetWidth);
+      const h = Math.round(el.offsetHeight);
+      setBox((p) => (p && p.w === w && p.h === h ? p : { w, h }));
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
+
+  const url = useMemo(() => {
+    if (!active || !box || box.w < 8 || box.h < 8) return null;
+    const r = radius === "pill" ? Math.min(box.w, box.h) / 2 : radius;
+    return buildMap(box.w, box.h, r, bezel, magnify);
+  }, [active, box, radius, bezel, magnify]);
+
+  if (!url) return { ref, style: undefined, defs: null };
+
+  const scale = bezel * depth * 0.55 * 2;
+  const filterValue = `url(#${id}) blur(${blur}px) saturate(175%) brightness(1.06)`;
+
+  const defs = (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="0"
+      height="0"
+      style={{ position: "absolute", pointerEvents: "none" }}
+    >
+      <defs>
+        <filter
+          id={id}
+          x="0"
+          y="0"
+          width={box.w}
+          height={box.h}
+          filterUnits="userSpaceOnUse"
+          colorInterpolationFilters="sRGB"
+        >
+          <feImage
+            href={url}
+            x="0"
+            y="0"
+            width={box.w}
+            height={box.h}
+            preserveAspectRatio="none"
+            result="map"
+          />
+          {aberration ? (
+            <>
+              <feDisplacementMap in="SourceGraphic" in2="map" scale={scale} xChannelSelector="R" yChannelSelector="G" result="dr" />
+              <feColorMatrix in="dr" type="matrix" values={CH_R} result="cr" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale={scale * 0.92} xChannelSelector="R" yChannelSelector="G" result="dg" />
+              <feColorMatrix in="dg" type="matrix" values={CH_G} result="cg" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale={scale * 0.84} xChannelSelector="R" yChannelSelector="G" result="db" />
+              <feColorMatrix in="db" type="matrix" values={CH_B} result="cb" />
+              <feBlend in="cr" in2="cg" mode="screen" result="rg" />
+              <feBlend in="rg" in2="cb" mode="screen" />
+            </>
+          ) : (
+            <feDisplacementMap in="SourceGraphic" in2="map" scale={scale} xChannelSelector="R" yChannelSelector="G" />
+          )}
+        </filter>
+      </defs>
+    </svg>
+  );
+
   return {
-    theme,
-    light,
-    muted: light ? "text-slate-700" : "text-slate-300",
-    faint: light ? "text-slate-600" : "text-slate-400",
-    accent: light ? "text-blue-700" : "text-sky-300",
+    ref,
+    defs,
+    style: { backdropFilter: filterValue, WebkitBackdropFilter: filterValue },
   };
 }
 
-const ThemeCtx = createContext(makeTokens("light"));
-const useT = () => useContext(ThemeCtx);
+function Glass({
+  as: As = "div",
+  radius = 28,
+  refract = false,
+  bezel = 18,
+  depth = 1,
+  magnify = 0,
+  aberration = false,
+  blur = 2,
+  spot = false,
+  className = "",
+  inner = "",
+  style,
+  children,
+  ...rest
+}) {
+  const liquid = useLiquid({ enabled: refract, radius, bezel, depth, magnify, aberration, blur });
 
-/*
-  Glass model (inspired by Apple's liquid glass):
-  - heavy backdrop blur with boosted saturation so colour behind bleeds through
-  - a 1px specular rim lit from the top left (gradient mask border)
-  - a soft sheen on the top edge plus a pointer-following highlight
-  - spring-driven selection "lens" in the navigation
-*/
+  const onMove = useCallback((e) => {
+    if (e.pointerType === "touch") return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }, []);
+
+  return (
+    <As
+      ref={liquid.ref}
+      className={cn("lg", className)}
+      style={{
+        borderRadius: radius === "pill" ? 9999 : radius,
+        ...liquid.style,
+        ...style,
+      }}
+      onPointerMove={spot ? onMove : undefined}
+      {...rest}
+    >
+      {liquid.defs}
+      <span className={cn("lg-in", inner)}>{children}</span>
+    </As>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Global CSS                                                                */
+/* -------------------------------------------------------------------------- */
+
 const GLOBAL_CSS = `
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap");
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
+::selection { background: rgba(10, 132, 255, 0.28); }
 
 .ga-root {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --accent: #0a84ff;
+  --blue: #0a84ff;
+  color: var(--ink);
+  font-feature-settings: "ss01", "cv11";
 }
 
+/* ---------- light ---------- */
 .ga-root[data-theme="light"] {
-  --text: #0b1220;
-  --glass-bg: rgba(255, 255, 255, 0.34);
-  --glass-edge: rgba(255, 255, 255, 0.55);
-  --rim-a: rgba(255, 255, 255, 0.98);
-  --rim-b: rgba(255, 255, 255, 0.6);
-  --sheen-top: rgba(255, 255, 255, 0.5);
-  --spot: rgba(255, 255, 255, 0.65);
-  --glass-shadow:
-    0 1px 1px rgba(255, 255, 255, 0.7) inset,
-    0 -1px 1px rgba(120, 150, 220, 0.12) inset,
-    0 24px 60px -24px rgba(40, 80, 180, 0.34),
-    0 6px 18px -6px rgba(40, 80, 180, 0.12);
-  --glass-shadow-hover:
-    0 1px 1px rgba(255, 255, 255, 0.8) inset,
-    0 -1px 1px rgba(120, 150, 220, 0.14) inset,
-    0 34px 70px -24px rgba(40, 80, 180, 0.42),
-    0 10px 24px -8px rgba(40, 80, 180, 0.16);
-  --nav-text: #334155;
-  --nav-active: #0a6cff;
-  --ind-bg: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.6));
-  --ind-border: rgba(255, 255, 255, 0.95);
-  --ind-shadow: 0 1px 0 rgba(255,255,255,1) inset, 0 6px 16px -4px rgba(40, 80, 180, 0.28);
-  --chip-bg: rgba(255, 255, 255, 0.5);
-  --chip-border: rgba(255, 255, 255, 0.8);
-  --chip-text: #334155;
-  --field-bg: rgba(255, 255, 255, 0.5);
-  --field-border: rgba(255, 255, 255, 0.85);
-  --field-placeholder: #64748b;
-  --line: rgba(100, 116, 139, 0.28);
-  --bg-a: #e6f0ff;
-  --bg-b: #f1e9ff;
-  --bg-c: #e3f6ff;
+  --ink: #0b1020;
+  --ink-2: #3a4560;
+  --ink-3: #66718c;
+  --accent: #0a62d6;
+  --hair: rgba(40, 56, 100, 0.13);
+  --chip: rgba(255, 255, 255, 0.5);
+  --soft: rgba(255, 255, 255, 0.55);
+  --soft-hover: rgba(255, 255, 255, 0.85);
+  --hover: rgba(255, 255, 255, 0.35);
+  --grid: rgba(40, 70, 150, 0.1);
+  --wall: linear-gradient(165deg, #e9f1ff 0%, #f3edff 46%, #ffeede 100%);
+  --o1: rgba(74, 150, 255, 0.55);
+  --o2: rgba(150, 128, 255, 0.42);
+  --o3: rgba(255, 166, 120, 0.42);
+  --o4: rgba(90, 220, 200, 0.34);
+
+  --lg-fill: linear-gradient(150deg, rgba(255,255,255,0.34), rgba(255,255,255,0.1) 55%, rgba(255,255,255,0.2));
+  --lg-gloss: rgba(255, 255, 255, 0.5);
+  --lg-rim-a: rgba(255, 255, 255, 0.95);
+  --lg-rim-b: rgba(255, 255, 255, 0.55);
+  --lg-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.6),
+    inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, 0.95),
+    inset -1px -1px 0 -0.5px rgba(255, 255, 255, 0.6),
+    inset 0 0 24px rgba(255, 255, 255, 0.24),
+    inset 0 -12px 20px -14px rgba(30, 60, 150, 0.22),
+    0 1px 2px rgba(20, 40, 110, 0.06),
+    0 22px 44px -16px rgba(20, 40, 110, 0.3);
+  --lg-shadow-hover:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.7),
+    inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, 1),
+    inset -1px -1px 0 -0.5px rgba(255, 255, 255, 0.7),
+    inset 0 0 26px rgba(255, 255, 255, 0.3),
+    inset 0 -12px 20px -14px rgba(30, 60, 150, 0.24),
+    0 2px 4px rgba(20, 40, 110, 0.06),
+    0 32px 60px -18px rgba(20, 40, 110, 0.38);
+  --nav-text: #3a4560;
+  --nav-active: #0b1020;
+  --lens-fill: rgba(255, 255, 255, 0.62);
+  --lens-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.95), inset 1px 1px 0 rgba(255,255,255,1), 0 3px 12px rgba(20, 40, 110, 0.16);
+  --field: rgba(255, 255, 255, 0.5);
+  --field-line: rgba(40, 56, 100, 0.16);
+  --placeholder: #7a849c;
 }
 
+/* ---------- dark ---------- */
 .ga-root[data-theme="dark"] {
-  --text: #f1f5f9;
-  --glass-bg: rgba(255, 255, 255, 0.07);
-  --glass-edge: rgba(255, 255, 255, 0.08);
-  --rim-a: rgba(255, 255, 255, 0.4);
-  --rim-b: rgba(255, 255, 255, 0.12);
-  --sheen-top: rgba(255, 255, 255, 0.08);
-  --spot: rgba(130, 170, 255, 0.2);
-  --glass-shadow:
-    0 1px 1px rgba(255, 255, 255, 0.18) inset,
-    0 -1px 1px rgba(0, 0, 0, 0.3) inset,
-    0 28px 60px -24px rgba(0, 0, 0, 0.65),
-    0 6px 18px -6px rgba(0, 0, 0, 0.4);
-  --glass-shadow-hover:
-    0 1px 1px rgba(255, 255, 255, 0.24) inset,
-    0 -1px 1px rgba(0, 0, 0, 0.3) inset,
-    0 38px 72px -24px rgba(0, 0, 0, 0.75),
-    0 10px 26px -8px rgba(0, 0, 0, 0.45);
-  --nav-text: #cbd5e1;
+  --ink: #f2f5fb;
+  --ink-2: #b4bed3;
+  --ink-3: #8591aa;
+  --accent: #7cc0ff;
+  --hair: rgba(255, 255, 255, 0.11);
+  --chip: rgba(255, 255, 255, 0.07);
+  --soft: rgba(255, 255, 255, 0.09);
+  --soft-hover: rgba(255, 255, 255, 0.16);
+  --hover: rgba(255, 255, 255, 0.05);
+  --grid: rgba(150, 180, 255, 0.09);
+  --wall: linear-gradient(165deg, #05070f 0%, #0a0f24 55%, #0e0b1f 100%);
+  --o1: rgba(37, 99, 235, 0.5);
+  --o2: rgba(124, 58, 237, 0.38);
+  --o3: rgba(234, 88, 12, 0.2);
+  --o4: rgba(13, 148, 136, 0.3);
+
+  --lg-fill: linear-gradient(150deg, rgba(255,255,255,0.13), rgba(255,255,255,0.03) 55%, rgba(255,255,255,0.08));
+  --lg-gloss: rgba(160, 190, 255, 0.2);
+  --lg-rim-a: rgba(255, 255, 255, 0.55);
+  --lg-rim-b: rgba(255, 255, 255, 0.2);
+  --lg-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),
+    inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, 0.55),
+    inset -1px -1px 0 -0.5px rgba(255, 255, 255, 0.26),
+    inset 0 0 24px rgba(255, 255, 255, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 26px 50px -18px rgba(0, 0, 0, 0.75);
+  --lg-shadow-hover:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.26),
+    inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, 0.65),
+    inset -1px -1px 0 -0.5px rgba(255, 255, 255, 0.3),
+    inset 0 0 28px rgba(255, 255, 255, 0.08),
+    0 2px 4px rgba(0, 0, 0, 0.3),
+    0 36px 64px -20px rgba(0, 0, 0, 0.85);
+  --nav-text: #b4bed3;
   --nav-active: #ffffff;
-  --ind-bg: linear-gradient(180deg, rgba(255,255,255,0.26), rgba(255,255,255,0.12));
-  --ind-border: rgba(255, 255, 255, 0.28);
-  --ind-shadow: 0 1px 0 rgba(255,255,255,0.3) inset, 0 6px 16px -4px rgba(0, 0, 0, 0.5);
-  --chip-bg: rgba(255, 255, 255, 0.07);
-  --chip-border: rgba(255, 255, 255, 0.14);
-  --chip-text: #e2e8f0;
-  --field-bg: rgba(255, 255, 255, 0.06);
-  --field-border: rgba(255, 255, 255, 0.14);
-  --field-placeholder: #94a3b8;
-  --line: rgba(255, 255, 255, 0.14);
-  --bg-a: #060814;
-  --bg-b: #0b1026;
-  --bg-c: #0a0f1f;
+  --lens-fill: rgba(255, 255, 255, 0.17);
+  --lens-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.32), inset 1px 1px 0 rgba(255,255,255,0.42), 0 4px 14px rgba(0, 0, 0, 0.45);
+  --field: rgba(255, 255, 255, 0.06);
+  --field-line: rgba(255, 255, 255, 0.15);
+  --placeholder: #8591aa;
 }
 
-.ga-root { color: var(--text); }
+.t-ink { color: var(--ink); }
+.t-2 { color: var(--ink-2); }
+.t-3 { color: var(--ink-3); }
+.t-accent { color: var(--accent); }
 
-/* ---- Glass surface ---- */
-.glass {
+/* ---------- type ---------- */
+.hero-title {
+  font-size: clamp(3.5rem, 12.6vw, 10.75rem);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-weight: 600;
+  margin: 0;
+}
+.h2 {
+  font-size: clamp(2.25rem, 5.2vw, 3.9rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  margin: 0;
+}
+.h3 { letter-spacing: -0.025em; font-weight: 600; }
+
+/* ---------- liquid glass surface ---------- */
+.lg {
+  --lg-blur: 12px;
   position: relative;
-  overflow: hidden;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-edge);
-  -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(185%);
-  backdrop-filter: blur(var(--blur, 26px)) saturate(185%);
-  box-shadow: var(--glass-shadow);
-  transition: transform 0.55s var(--ease), box-shadow 0.55s var(--ease), background 0.4s;
+  isolation: isolate;
+  background: var(--lg-fill);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
+  backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
+  box-shadow: var(--lg-shadow);
+  transition: transform 0.6s var(--ease), box-shadow 0.6s var(--ease);
 }
-.glass::before {
+.lg::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(145deg, var(--rim-a) 0%, transparent 34%, transparent 62%, var(--rim-b) 100%);
+  padding: 1.25px;
+  background: linear-gradient(140deg, var(--lg-rim-a) 0%, transparent 30%, transparent 68%, var(--lg-rim-b) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
 }
-.glass::after {
+.lg::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(420px circle at var(--mx, 15%) var(--my, 0%), var(--spot), transparent 62%),
-    linear-gradient(180deg, var(--sheen-top), transparent 36%);
+  z-index: 1;
+  background: radial-gradient(140% 90% at var(--mx, 14%) var(--my, -12%), var(--lg-gloss), transparent 58%);
 }
-.glass-strong { --blur: 38px; background: color-mix(in srgb, var(--glass-bg) 100%, transparent); }
-.ga-root[data-theme="light"] .glass-strong { background: rgba(255, 255, 255, 0.46); }
-.ga-root[data-theme="dark"] .glass-strong { background: rgba(255, 255, 255, 0.09); }
+:where(.lg-in) { display: block; }
+.lg-in { position: relative; z-index: 2; border-radius: inherit; }
+.lg-card { --lg-blur: 26px; }
+.lg-nav { --lg-blur: 20px; }
 
 @media (hover: hover) {
-  .glass-lift:hover { transform: translateY(-4px); box-shadow: var(--glass-shadow-hover); }
+  .lg-lift:hover { transform: translateY(-4px); box-shadow: var(--lg-shadow-hover); }
 }
 
-/* ---- Navigation ---- */
-.ga-navlink {
+/* ---------- navigation ---------- */
+.nav-link {
   position: relative;
   color: var(--nav-text);
   transition: color 0.35s var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
-.ga-navlink:hover { color: var(--text); }
-.ga-navlink[aria-current="true"] { color: var(--nav-active); }
-.ga-indicator {
-  background: var(--ind-bg);
-  border: 1px solid var(--ind-border);
-  box-shadow: var(--ind-shadow);
-  -webkit-backdrop-filter: blur(10px) saturate(160%);
-  backdrop-filter: blur(10px) saturate(160%);
+.nav-link:hover { color: var(--ink); }
+.nav-link[aria-current="true"] { color: var(--nav-active); }
+.lens {
+  background: var(--lens-fill);
+  box-shadow: var(--lens-shadow);
+  -webkit-backdrop-filter: blur(6px) saturate(170%) brightness(1.08);
+  backdrop-filter: blur(6px) saturate(170%) brightness(1.08);
 }
-.ga-icon-btn {
+.icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 2.5rem;
   width: 2.5rem;
-  border-radius: 9999px;
+  height: 2.5rem;
   color: var(--nav-text);
   cursor: pointer;
-  transition: color 0.3s, transform 0.3s var(--ease);
+  transition: color 0.3s, transform 0.4s var(--ease);
 }
-.ga-icon-btn:hover { color: var(--text); }
-.ga-icon-btn:active { transform: scale(0.92); }
+.icon-btn:hover { color: var(--ink); }
+.icon-btn:active { transform: scale(0.9); }
 
-/* ---- Buttons, chips, fields ---- */
-.ga-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  padding: 0.8rem 1.4rem;
-  font-size: 0.9rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  border: 0;
-  transition: filter 0.3s, box-shadow 0.4s var(--ease), background 0.3s;
-  -webkit-tap-highlight-color: transparent;
-}
-.ga-btn-sm { padding: 0.5rem 1rem; font-size: 0.85rem; }
-.ga-btn-primary {
+/* ---------- controls ---------- */
+.btn-solid {
   color: #fff;
-  background: linear-gradient(180deg, #52a9ff 0%, #0a84ff 55%, #0a6bf0 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 -1px 0 rgba(0, 40, 120, 0.25) inset, 0 12px 28px -10px rgba(10, 132, 255, 0.7);
+  border: 0;
+  cursor: pointer;
+  background: linear-gradient(180deg, #5db0ff 0%, #0a84ff 52%, #0a68f2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 40, 130, 0.28),
+    0 14px 28px -12px rgba(10, 132, 255, 0.75);
+  transition: filter 0.3s, box-shadow 0.4s var(--ease);
 }
-.ga-btn-primary:hover { filter: brightness(1.07); box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 -1px 0 rgba(0,40,120,0.25) inset, 0 16px 34px -10px rgba(10,132,255,0.8); }
-.ga-btn-ghost {
-  color: var(--text);
-  background: var(--chip-bg);
-  border: 1px solid var(--chip-border);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+.btn-solid:hover { filter: brightness(1.07); }
+.btn-solid[disabled] { opacity: 0.65; cursor: progress; }
+.btn-soft {
+  color: var(--ink);
+  border: 0;
+  cursor: pointer;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 0.5px var(--hair), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: background 0.3s;
 }
-.ga-btn-ghost:hover { filter: brightness(1.08); }
-.ga-btn[disabled] { opacity: 0.65; cursor: progress; }
+.btn-soft:hover { background: var(--soft-hover); }
+.btn-glass { display: inline-flex; color: var(--ink); cursor: pointer; border: 0; padding: 0; --lg-blur: 8px; }
 
-.ga-chip {
+.chip {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--chip-border);
-  background: var(--chip-bg);
-  color: var(--chip-text);
+  padding: 0.24rem 0.72rem;
   border-radius: 9999px;
-  padding: 0.3rem 0.85rem;
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+  font-size: 0.8rem;
+  line-height: 1.2rem;
+  color: var(--ink-2);
+  background: var(--chip);
+  box-shadow: inset 0 0 0 0.5px var(--hair);
 }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.ga-root[data-theme="light"] .pill-blue { background: rgba(10, 132, 255, 0.12); color: #0a5fd1; }
+.ga-root[data-theme="light"] .pill-green { background: rgba(52, 199, 89, 0.16); color: #167a35; }
+.ga-root[data-theme="light"] .pill-slate { background: rgba(60, 70, 100, 0.1); color: #3b4560; }
+.ga-root[data-theme="dark"] .pill-blue { background: rgba(10, 132, 255, 0.24); color: #9cceff; }
+.ga-root[data-theme="dark"] .pill-green { background: rgba(52, 199, 89, 0.2); color: #86e3a6; }
+.ga-root[data-theme="dark"] .pill-slate { background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
 
-.ga-field {
+.field {
   width: 100%;
+  margin-top: 0.5rem;
+  border: 0;
   border-radius: 1.1rem;
-  border: 1px solid var(--field-border);
-  background: var(--field-bg);
-  color: var(--text);
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1rem;
   font: inherit;
   font-size: 0.95rem;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset;
-  transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+  color: var(--ink);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  transition: box-shadow 0.3s, background 0.3s;
 }
-.ga-field::placeholder { color: var(--field-placeholder); }
-.ga-field:focus { outline: none; border-color: #0a84ff; box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.22); }
+.field::placeholder { color: var(--placeholder); }
+.field:focus { outline: none; box-shadow: inset 0 0 0 1.5px #0a84ff, 0 0 0 4px rgba(10, 132, 255, 0.2); }
+
+.ga-root[data-theme="light"] .msg-ok { color: #167a35; }
+.ga-root[data-theme="light"] .msg-err { color: #b4233f; }
+.ga-root[data-theme="dark"] .msg-ok { color: #86e3a6; }
+.ga-root[data-theme="dark"] .msg-err { color: #fda4af; }
+
+.media { box-shadow: 0 0 0 1px var(--hair); background: var(--chip); }
 
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid #4da3ff;
   outline-offset: 3px;
 }
 
-/* ---- Ambient background ---- */
-.ga-bg { background: linear-gradient(160deg, var(--bg-a) 0%, var(--bg-b) 55%, var(--bg-c) 100%); }
-.ga-orb { position: absolute; border-radius: 9999px; filter: blur(70px); will-change: transform; }
-
-@keyframes ga-rise {
-  0%   { transform: translate3d(0, 0, 0) scale(0.96); opacity: 0; }
-  12%  { opacity: 1; }
-  50%  { transform: translate3d(14px, -60vh, 0) scale(1.03); }
-  88%  { opacity: 1; }
-  100% { transform: translate3d(-10px, -130vh, 0) scale(0.98); opacity: 0; }
+/* ---------- wallpaper ---------- */
+.wall { background: var(--wall); }
+.wall-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 25%, #000 25%, transparent 82%);
+  mask-image: radial-gradient(120% 90% at 50% 25%, #000 25%, transparent 82%);
 }
-@keyframes ga-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50%      { transform: translate3d(0, -12px, 0); }
-}
-@keyframes ga-drift {
+.orb { position: absolute; border-radius: 9999px; filter: blur(80px); will-change: transform; animation: orb 26s ease-in-out infinite; }
+@keyframes orb {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50%      { transform: translate3d(40px, -30px, 0) scale(1.08); }
+  50% { transform: translate3d(48px, -36px, 0) scale(1.1); }
 }
-@keyframes ga-pulse {
+@keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: 0.45; transform: scale(1.5); }
+  50% { opacity: 0.4; transform: scale(1.6); }
 }
-.ga-bubble {
-  animation-name: ga-rise;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform, opacity;
-}
-.ga-float { animation: ga-float 9s ease-in-out infinite; }
-.ga-float-slow { animation: ga-float 12s ease-in-out infinite; animation-delay: -4s; }
-.ga-drift { animation: ga-drift 22s ease-in-out infinite; }
-.ga-pulse { animation: ga-pulse 2s ease-in-out infinite; }
+.pulse { animation: pulse 2.2s ease-in-out infinite; }
 
-/* ---- Accessibility fallbacks ---- */
+/* ---------- fallbacks ---------- */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .ga-root[data-theme="light"] .glass { background: rgba(255, 255, 255, 0.82); }
-  .ga-root[data-theme="dark"] .glass { background: rgba(24, 28, 48, 0.9); }
+  .ga-root[data-theme="light"] .lg { background: rgba(255, 255, 255, 0.82); }
+  .ga-root[data-theme="dark"] .lg { background: rgba(24, 28, 48, 0.9); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .ga-root[data-theme="light"] .glass { background: rgba(255, 255, 255, 0.88); }
-  .ga-root[data-theme="dark"] .glass { background: rgba(22, 26, 44, 0.94); }
-  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ga-root[data-theme="light"] .lg { background: rgba(255, 255, 255, 0.9); }
+  .ga-root[data-theme="dark"] .lg { background: rgba(22, 26, 44, 0.95); }
+  .lg, .lens { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .ga-bubble { display: none; }
-  .ga-float, .ga-float-slow, .ga-pulse, .ga-drift { animation: none; }
-  .glass, .glass-lift:hover { transition: none; transform: none; }
+  .orb, .pulse { animation: none; }
+  .lg, .lg-lift:hover { transition: none; transform: none; }
 }
 `;
 
@@ -583,13 +821,11 @@ function useTheme() {
 }
 
 /*
-  Scroll spy.
-  Instead of IntersectionObserver thresholds (which break on very tall sections
-  like Projects), we pick the last section whose top has crossed a reading line
-  near the upper part of the viewport. Edge cases: top of page is always Home,
-  bottom of page is always the last section. Clicking a tab locks the highlight
-  to that tab until the smooth scroll settles, so it never flickers through the
-  sections it passes.
+  Scroll spy: the active tab is the last section whose top has crossed a
+  reading line near the top of the viewport. That works for sections of any
+  height (the old observer thresholds failed on tall ones like Projects).
+  Top of page is always Home, bottom of page is always the last section, and a
+  tapped tab stays locked until the smooth scroll settles.
 */
 function useScrollSpy(ids) {
   const reduce = useReducedMotion();
@@ -613,7 +849,6 @@ function useScrollSpy(ids) {
 
   useEffect(() => {
     let raf = 0;
-
     const settle = () => {
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
@@ -621,7 +856,6 @@ function useScrollSpy(ids) {
         compute();
       }, 180);
     };
-
     const onScroll = () => {
       if (lockRef.current) {
         settle();
@@ -634,14 +868,12 @@ function useScrollSpy(ids) {
         });
       }
     };
-
     const unlock = () => {
       if (lockRef.current) {
         lockRef.current = null;
         clearTimeout(timerRef.current);
       }
     };
-
     compute();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
@@ -685,7 +917,7 @@ function useScrollSpy(ids) {
 /*  Icons                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function Svg({ children, size = 16, ...rest }) {
+function Svg({ children, size = 18, ...rest }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -693,7 +925,7 @@ function Svg({ children, size = 16, ...rest }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.9"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -709,22 +941,19 @@ const ArrowUpRight = () => (
     <path d="M7 17 17 7M8 7h9v9" />
   </Svg>
 );
-
 const DownloadIcon = () => (
   <Svg>
     <path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" />
   </Svg>
 );
-
 const SunIcon = () => (
-  <Svg size={18}>
+  <Svg>
     <circle cx="12" cy="12" r="4" />
     <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
   </Svg>
 );
-
 const MoonIcon = () => (
-  <Svg size={18}>
+  <Svg>
     <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
   </Svg>
 );
@@ -749,10 +978,10 @@ const NAV_ICONS = {
   ),
   projects: (
     <Svg size={20}>
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      <rect x="3" y="3" width="7" height="7" rx="1.6" />
+      <rect x="14" y="3" width="7" height="7" rx="1.6" />
+      <rect x="3" y="14" width="7" height="7" rx="1.6" />
+      <rect x="14" y="14" width="7" height="7" rx="1.6" />
     </Svg>
   ),
   skills: (
@@ -762,7 +991,7 @@ const NAV_ICONS = {
   ),
   contact: (
     <Svg size={20}>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <rect x="3" y="5" width="18" height="14" rx="2.4" />
       <path d="m3 7 9 6 9-6" />
     </Svg>
   ),
@@ -772,42 +1001,15 @@ const NAV_ICONS = {
 /*  Primitives                                                                */
 /* -------------------------------------------------------------------------- */
 
-function GlassCard({
-  className = "",
-  radius = "rounded-[2rem]",
-  interactive = false,
-  strong = false,
-  children,
-}) {
-  const ref = useRef(null);
-
-  const onMove = useCallback((e) => {
-    if (e.pointerType === "touch") return;
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }, []);
-
+function Wrap({ className = "", children }) {
   return (
-    <div
-      ref={ref}
-      onPointerMove={onMove}
-      className={cn(
-        "glass",
-        strong && "glass-strong",
-        interactive && "glass-lift",
-        radius,
-        className
-      )}
-    >
-      <div className="relative z-10 h-full">{children}</div>
+    <div className={cn("mx-auto w-full max-w-[1180px] px-5 sm:px-8", className)}>
+      {children}
     </div>
   );
 }
 
-function Reveal({ children, delay = 0, y = 26, className = "" }) {
+function Reveal({ children, delay = 0, y = 20, className = "" }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
@@ -815,210 +1017,138 @@ function Reveal({ children, delay = 0, y = 26, className = "" }) {
       initial={reduce ? false : { opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }}
-      transition={{ duration: 0.85, ease: EASE, delay }}
+      transition={{ duration: 0.9, ease: EASE, delay }}
     >
       {children}
     </motion.div>
   );
 }
 
-function HeroReveal({ children, index = 0, className = "" }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div
-      className={className}
-      initial={reduce ? false : { opacity: 0, y: 22 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.9, ease: EASE, delay: 0.1 + index * 0.12 }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function Badge({ tone = "slate", children }) {
-  const { light } = useT();
-  const tones = {
-    blue: light ? "bg-blue-100/90 text-blue-800" : "bg-blue-500/20 text-blue-100",
-    green: light
-      ? "bg-emerald-100/90 text-emerald-800"
-      : "bg-emerald-500/20 text-emerald-100",
-    slate: light ? "bg-slate-200/80 text-slate-700" : "bg-white/10 text-slate-200",
+function Btn({ variant = "solid", size = "md", refract = false, className = "", children, ...rest }) {
+  const isLink = Boolean(rest.href);
+  const Tag = isLink ? motion.a : motion.button;
+  const pad = size === "sm" ? "h-9 px-4 text-[0.85rem]" : "h-12 px-6 text-[0.95rem]";
+  const base = "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap select-none";
+  const tap = {
+    whileTap: { scale: 0.965 },
+    transition: { type: "spring", stiffness: 520, damping: 30 },
   };
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-3 py-1 text-xs font-medium",
-        tones[tone]
-      )}
-    >
-      {children}
-    </span>
-  );
-}
 
-function TagList({ tags }) {
-  return (
-    <ul className="flex flex-wrap gap-2">
-      {tags.map((tag) => (
-        <li key={tag} className="ga-chip">
-          {tag}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Btn({ variant = "primary", small = false, className = "", children, ...rest }) {
-  const classes = cn(
-    "ga-btn",
-    variant === "primary" ? "ga-btn-primary" : "ga-btn-ghost",
-    small && "ga-btn-sm",
-    className
-  );
-  const motionProps = { whileTap: { scale: 0.96 }, transition: { type: "spring", stiffness: 500, damping: 30 } };
-  if (rest.href) {
+  if (variant === "glass") {
     return (
-      <motion.a className={classes} {...motionProps} {...rest}>
+      <Glass
+        as={Tag}
+        radius="pill"
+        refract={refract}
+        bezel={14}
+        depth={0.8}
+        blur={3}
+        className={cn("btn-glass", className)}
+        inner={cn(base, pad)}
+        {...tap}
+        {...rest}
+      >
         {children}
-      </motion.a>
+      </Glass>
     );
   }
   return (
-    <motion.button className={classes} {...motionProps} {...rest}>
+    <Tag
+      className={cn(base, pad, variant === "solid" ? "btn-solid" : "btn-soft", className)}
+      {...tap}
+      {...rest}
+    >
       {children}
-    </motion.button>
+    </Tag>
   );
 }
 
-function ExternalLink({ href, label, variant = "primary", children }) {
+function LinkBtn({ href, children, variant = "soft" }) {
   return (
-    <Btn
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={label}
-      variant={variant}
-      small
-    >
+    <Btn href={href} target="_blank" rel="noopener noreferrer" variant={variant} size="sm">
       {children}
       <ArrowUpRight />
     </Btn>
   );
 }
 
-function SectionHead({ title, blurb }) {
-  const { muted } = useT();
+function Tags({ tags }) {
   return (
-    <div className="space-y-3">
-      <h2 className="text-3xl font-semibold tracking-tight md:text-5xl">
-        {title}
-      </h2>
-      {blurb && <p className={cn("max-w-2xl leading-8", muted)}>{blurb}</p>}
-    </div>
+    <ul className="flex flex-wrap gap-2">
+      {tags.map((t) => (
+        <li key={t} className="chip">
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Bullets({ items, className = "" }) {
+  return (
+    <ul className={cn("space-y-2.5 leading-7 t-2", className)}>
+      {items.map((p) => (
+        <li key={p} className="flex gap-3">
+          <span aria-hidden="true" className="mt-[0.8em] h-1 w-1 flex-none rounded-full bg-current opacity-50" />
+          <span>{p}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function Section({ id, title, blurb, children }) {
   return (
-    <section id={id} className="scroll-mt-24 py-16 md:py-24">
-      <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
+    <section id={id} className="scroll-mt-24 py-20 md:py-28">
+      <Wrap>
         <Reveal>
-          <SectionHead title={title} blurb={blurb} />
+          <div className="max-w-2xl">
+            <h2 className="h2">{title}</h2>
+            {blurb && <p className="t-2 mt-4 text-lg leading-8">{blurb}</p>}
+          </div>
         </Reveal>
-        <div className="mt-10 md:mt-12">{children}</div>
-      </div>
+        <div className="mt-12 md:mt-14">{children}</div>
+      </Wrap>
     </section>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Background and progress                                                   */
-/* -------------------------------------------------------------------------- */
-
-function Background() {
-  const { light } = useT();
-
-  const bubbles = useMemo(
-    () => [
-      { size: 220, left: "6%", dur: 34, delay: 0 },
-      { size: 130, left: "22%", dur: 26, delay: 9 },
-      { size: 180, left: "40%", dur: 38, delay: 18 },
-      { size: 90, left: "55%", dur: 22, delay: 4 },
-      { size: 200, left: "70%", dur: 36, delay: 24 },
-      { size: 120, left: "84%", dur: 28, delay: 12 },
-      { size: 70, left: "94%", dur: 20, delay: 7 },
-    ],
-    []
-  );
-
-  const orbs = light
-    ? [
-        { c: "rgba(59,130,246,0.38)", s: 520, top: "-8%", left: "-8%", d: "0s" },
-        { c: "rgba(168,85,247,0.28)", s: 460, top: "30%", left: "68%", d: "-7s" },
-        { c: "rgba(34,211,238,0.30)", s: 480, top: "68%", left: "8%", d: "-13s" },
-        { c: "rgba(244,114,182,0.22)", s: 380, top: "82%", left: "72%", d: "-4s" },
-      ]
-    : [
-        { c: "rgba(37,99,235,0.34)", s: 540, top: "-10%", left: "-10%", d: "0s" },
-        { c: "rgba(124,58,237,0.28)", s: 480, top: "30%", left: "68%", d: "-7s" },
-        { c: "rgba(6,182,212,0.18)", s: 500, top: "68%", left: "6%", d: "-13s" },
-        { c: "rgba(219,39,119,0.14)", s: 380, top: "82%", left: "72%", d: "-4s" },
-      ];
-
+/* A grouped list, like iOS Settings: one glass sheet, rows split by hairlines. */
+function Group({ className = "", children, ...rest }) {
   return (
-    <div
-      aria-hidden="true"
-      className="ga-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+    <Glass
+      radius={30}
+      className={cn("lg-card", className)}
+      inner="block divide-y divide-[color:var(--hair)]"
+      {...rest}
     >
-      {orbs.map((o, i) => (
-        <span
-          key={i}
-          className="ga-orb ga-drift"
-          style={{
-            width: o.s,
-            height: o.s,
-            top: o.top,
-            left: o.left,
-            background: o.c,
-            animationDelay: o.d,
-          }}
-        />
-      ))}
-      {bubbles.map((b, i) => (
-        <span
-          key={i}
-          className="ga-bubble absolute rounded-full"
-          style={{
-            width: b.size,
-            height: b.size,
-            left: b.left,
-            bottom: -b.size,
-            animationDuration: `${b.dur}s`,
-            animationDelay: `-${b.delay}s`,
-            background: light
-              ? "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95), rgba(219,234,254,0.5) 24%, rgba(96,165,250,0.22) 48%, rgba(168,85,247,0.12) 72%, rgba(255,255,255,0.04) 100%)"
-              : "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.36), rgba(96,165,250,0.16) 30%, rgba(59,130,246,0.14) 58%, rgba(168,85,247,0.07) 78%, rgba(255,255,255,0.02) 100%)",
-            border: light
-              ? "1px solid rgba(255,255,255,0.6)"
-              : "1px solid rgba(255,255,255,0.12)",
-            opacity: 0,
-          }}
-        />
-      ))}
-    </div>
+      {children}
+    </Glass>
   );
 }
 
-function ScrollProgress() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.3 });
+/* -------------------------------------------------------------------------- */
+/*  Wallpaper                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function Wallpaper() {
+  const orbs = [
+    { c: "var(--o1)", s: 560, top: "-12%", left: "-10%", d: "0s" },
+    { c: "var(--o2)", s: 500, top: "26%", left: "66%", d: "-8s" },
+    { c: "var(--o3)", s: 460, top: "70%", left: "-6%", d: "-15s" },
+    { c: "var(--o4)", s: 420, top: "78%", left: "70%", d: "-4s" },
+  ];
   return (
-    <motion.div
-      aria-hidden="true"
-      style={{ scaleX }}
-      className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-sky-400 via-blue-500 to-fuchsia-500"
-    />
+    <div aria-hidden="true" className="wall pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {orbs.map((o, i) => (
+        <span
+          key={i}
+          className="orb"
+          style={{ width: o.s, height: o.s, top: o.top, left: o.left, background: o.c, animationDelay: o.d }}
+        />
+      ))}
+      <div className="wall-grid" />
+    </div>
   );
 }
 
@@ -1026,20 +1156,22 @@ function ScrollProgress() {
 /*  Navigation                                                                */
 /* -------------------------------------------------------------------------- */
 
-function ThemeToggle({ onToggle, className = "" }) {
-  const { light } = useT();
+const LENS_SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 };
+
+function ThemeToggle({ onToggle, theme }) {
+  const light = theme === "light";
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-label={light ? "Switch to dark theme" : "Switch to light theme"}
-      className={cn("ga-icon-btn", className)}
+      className="icon-btn rounded-full"
     >
       <motion.span
-        key={light ? "moon" : "sun"}
-        initial={{ rotate: -60, opacity: 0, scale: 0.7 }}
+        key={theme}
+        initial={{ rotate: -70, opacity: 0, scale: 0.7 }}
         animate={{ rotate: 0, opacity: 1, scale: 1 }}
-        transition={{ duration: 0.45, ease: EASE }}
+        transition={{ duration: 0.5, ease: EASE }}
         className="inline-flex"
       >
         {light ? <MoonIcon /> : <SunIcon />}
@@ -1048,103 +1180,113 @@ function ThemeToggle({ onToggle, className = "" }) {
   );
 }
 
-const LENS_SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 };
-
 function Navbar({ activeSection, onNavigate, onToggleTheme }) {
+  const { theme } = useEnv();
+  const go = (id) => (e) => {
+    e.preventDefault();
+    onNavigate(id);
+  };
+
   return (
     <>
-      {/* Desktop: floating glass capsule at the top */}
-      <header className="fixed inset-x-0 top-5 z-50 hidden justify-center px-4 md:flex">
-        <GlassCard
-          radius="rounded-full"
-          strong
-          className="w-full max-w-4xl px-3 py-2"
+      {/* Desktop capsule */}
+      <header className="fixed inset-x-0 top-4 z-50 hidden justify-center px-4 md:flex">
+        <Glass
+          radius="pill"
+          refract
+          aberration
+          bezel={20}
+          depth={0.75}
+          blur={2}
+          className="lg-nav w-full max-w-[860px]"
+          inner="flex items-center justify-between gap-3 py-2 pl-6 pr-2"
         >
-          <div className="flex items-center justify-between gap-4">
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate("home");
-              }}
-              aria-label="Godwin Ashiekaa, back to top"
-              className="pl-3 text-sm font-semibold tracking-[0.2em]"
-            >
-              G.A
-            </a>
+          <a href="#home" onClick={go("home")} aria-label="Godwin Ashiekaa, back to top" className="text-sm font-semibold tracking-[0.22em]">
+            G.A
+          </a>
 
-            <nav aria-label="Primary" className="flex items-center gap-0.5">
-              {NAV.map((item) => {
-                const isActive = activeSection === item.id;
-                return (
-                  <a
-                    key={item.id}
-                    href={`#${item.id}`}
-                    aria-current={isActive ? "true" : undefined}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigate(item.id);
-                    }}
-                    className="ga-navlink rounded-full px-4 py-2 text-sm font-medium"
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-lens-desktop"
-                        transition={LENS_SPRING}
-                        className="ga-indicator absolute inset-0 rounded-full"
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </a>
-                );
-              })}
-            </nav>
+          <nav aria-label="Primary" className="flex items-center gap-0.5">
+            {NAV.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  aria-current={isActive ? "true" : undefined}
+                  onClick={go(item.id)}
+                  className="nav-link inline-flex h-10 items-center rounded-full px-4 text-[0.9rem] font-medium"
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="lens-desktop"
+                      transition={LENS_SPRING}
+                      className="lens absolute inset-0 rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
+                </a>
+              );
+            })}
+          </nav>
 
-            <div className="flex items-center gap-1.5">
-              <ThemeToggle onToggle={onToggleTheme} className="!h-9 !w-9" />
-              <Btn href={RESUME_HREF} download small>
-                Résumé
-              </Btn>
-            </div>
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle onToggle={onToggleTheme} theme={theme} />
+            <Btn href={RESUME_HREF} download size="sm">
+              Résumé
+            </Btn>
           </div>
-        </GlassCard>
+        </Glass>
       </header>
 
-      {/* Mobile: compact top bar */}
+      {/* Mobile top controls */}
       <header className="fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
-        <a
+        <Glass
+          as="a"
           href="#home"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate("home");
-          }}
+          onClick={go("home")}
           aria-label="Godwin Ashiekaa, back to top"
-          className="glass glass-strong flex h-10 items-center rounded-full px-4 text-sm font-semibold tracking-[0.2em]"
+          radius="pill"
+          refract
+          bezel={14}
+          depth={0.8}
+          blur={2}
+          className="lg-nav"
+          inner="flex h-11 items-center px-5 text-sm font-semibold tracking-[0.22em]"
         >
-          <span className="relative z-10">G.A</span>
-        </a>
-        <div className="glass glass-strong flex items-center gap-1 rounded-full p-1">
-          <span className="relative z-10 flex items-center gap-1">
-            <ThemeToggle onToggle={onToggleTheme} />
-            <a
-              href={RESUME_HREF}
-              download
-              aria-label="Download résumé"
-              className="ga-icon-btn"
-            >
-              <DownloadIcon />
-            </a>
-          </span>
-        </div>
+          G.A
+        </Glass>
+        <Glass
+          radius="pill"
+          refract
+          bezel={14}
+          depth={0.8}
+          blur={2}
+          className="lg-nav"
+          inner="flex items-center p-0.5"
+        >
+          <ThemeToggle onToggle={onToggleTheme} theme={theme} />
+          <a href={RESUME_HREF} download aria-label="Download résumé" className="icon-btn rounded-full">
+            <DownloadIcon />
+          </a>
+        </Glass>
       </header>
 
-      {/* Mobile: floating glass tab bar, like the iOS tab bar */}
+      {/* Mobile tab bar */}
       <nav
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
       >
-        <div className="glass glass-strong w-full max-w-md rounded-[2rem] p-1.5">
-          <ul className="relative z-10 grid grid-cols-6 gap-0.5">
+        <Glass
+          radius="pill"
+          refract
+          aberration
+          bezel={20}
+          depth={0.75}
+          blur={2}
+          className="lg-nav w-full max-w-md"
+          inner="block p-1.5"
+        >
+          <ul className="grid grid-cols-6 gap-0.5">
             {NAV.map((item) => {
               const isActive = activeSection === item.id;
               return (
@@ -1152,17 +1294,14 @@ function Navbar({ activeSection, onNavigate, onToggleTheme }) {
                   <a
                     href={`#${item.id}`}
                     aria-current={isActive ? "true" : undefined}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigate(item.id);
-                    }}
-                    className="ga-navlink flex flex-col items-center gap-0.5 rounded-[1.5rem] px-1 py-2 text-[10.5px] font-medium"
+                    onClick={go(item.id)}
+                    className="nav-link flex flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[10.5px] font-medium"
                   >
                     {isActive && (
                       <motion.span
-                        layoutId="nav-lens-mobile"
+                        layoutId="lens-mobile"
                         transition={LENS_SPRING}
-                        className="ga-indicator absolute inset-0 rounded-[1.5rem]"
+                        className="lens absolute inset-0 rounded-full"
                       />
                     )}
                     <span className="relative z-10">{NAV_ICONS[item.id]}</span>
@@ -1172,14 +1311,268 @@ function Navbar({ activeSection, onNavigate, onToggleTheme }) {
               );
             })}
           </ul>
-        </div>
+        </Glass>
       </nav>
     </>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Project visuals                                                           */
+/*  Hero                                                                      */
+/* -------------------------------------------------------------------------- */
+
+function HeroLens({ sectionRef, stageRef }) {
+  const reduce = useReducedMotion();
+  const [size, setSize] = useState(0);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 130, damping: 20, mass: 0.7 });
+  const sy = useSpring(y, { stiffness: 130, damping: 20, mass: 0.7 });
+
+  useEffect(() => {
+    const sec = sectionRef.current;
+    const stage = stageRef.current;
+    if (!sec || !stage) return undefined;
+
+    const S = window.innerWidth < 640 ? 150 : 228;
+    const a = sec.getBoundingClientRect();
+    const b = stage.getBoundingClientRect();
+    const x0 = b.left - a.left;
+    const y0 = b.top - a.top;
+    const startX = x0 + b.width * 0.62 - S / 2;
+    const startY = y0 + b.height * 0.46 - S / 2;
+
+    x.set(startX);
+    y.set(startY);
+    if (sx.jump) sx.jump(startX);
+    else sx.set(startX);
+    if (sy.jump) sy.jump(startY);
+    else sy.set(startY);
+    setSize(S);
+
+    if (reduce) return undefined;
+
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (fine) {
+      const move = (e) => {
+        const r = sec.getBoundingClientRect();
+        x.set(e.clientX - r.left - S / 2);
+        y.set(e.clientY - r.top - S / 2);
+      };
+      sec.addEventListener("pointermove", move);
+      return () => sec.removeEventListener("pointermove", move);
+    }
+
+    const cx = animate(
+      x,
+      [x0 + b.width * 0.12 - S / 2, x0 + b.width * 0.88 - S / 2, x0 + b.width * 0.12 - S / 2],
+      { duration: 18, repeat: Infinity, ease: "easeInOut" }
+    );
+    const cy = animate(
+      y,
+      [y0 + b.height * 0.25 - S / 2, y0 + b.height * 0.7 - S / 2, y0 + b.height * 0.25 - S / 2],
+      { duration: 13, repeat: Infinity, ease: "easeInOut" }
+    );
+    return () => {
+      cx.stop();
+      cy.stop();
+    };
+  }, [sectionRef, stageRef, reduce, x, y, sx, sy]);
+
+  if (!size) return null;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ x: sx, y: sy, width: size, height: size }}
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 1, ease: EASE, delay: 0.5 }}
+      className="pointer-events-none absolute left-0 top-0 z-[5]"
+    >
+      <Glass
+        radius="pill"
+        refract
+        aberration
+        bezel={size * 0.3}
+        depth={1}
+        magnify={0.3}
+        blur={1}
+        className="h-full w-full"
+        style={{ "--lg-blur": "3px" }}
+      />
+    </motion.div>
+  );
+}
+
+function Hero({ onNavigate }) {
+  const sectionRef = useRef(null);
+  const stageRef = useRef(null);
+  const reduce = useReducedMotion();
+
+  const rise = (i) => ({
+    initial: reduce ? false : { opacity: 0, y: 22 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.95, ease: EASE, delay: 0.08 + i * 0.11 },
+  });
+
+  const latest = EXPERIENCE[0];
+
+  return (
+    <section
+      id="home"
+      ref={sectionRef}
+      className="relative flex min-h-[100svh] scroll-mt-24 items-center pb-28 pt-28 md:pb-20 md:pt-32"
+    >
+      <Wrap>
+        <motion.div {...rise(0)} className="relative z-10">
+          <span className="chip gap-2 !py-1.5 !pl-3 !pr-4 !text-[0.85rem]">
+            <i className="pulse inline-block h-2 w-2 rounded-full bg-emerald-400" />
+            Open to frontend roles
+          </span>
+        </motion.div>
+
+        <motion.div {...rise(1)} ref={stageRef} className="mt-7">
+          <h1 className="hero-title">
+            Godwin
+            <br />
+            Ashiekaa
+          </h1>
+        </motion.div>
+
+        <motion.p {...rise(2)} className="t-2 relative z-10 mt-8 max-w-xl text-lg leading-8 sm:text-xl sm:leading-9">
+          Frontend engineer in Kano, Nigeria. I build React and Next.js products in
+          TypeScript, from the interface down to the database.
+        </motion.p>
+
+        <motion.div {...rise(3)} className="relative z-10 mt-9 flex flex-wrap gap-3">
+          <Btn
+            href="#projects"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("projects");
+            }}
+          >
+            View projects
+          </Btn>
+          <Btn href={RESUME_HREF} download variant="glass" refract>
+            <DownloadIcon />
+            Download résumé
+          </Btn>
+        </motion.div>
+
+        <motion.div {...rise(4)} className="relative z-10 mt-14 md:mt-20">
+          <Glass
+            radius={30}
+            refract
+            bezel={22}
+            depth={0.5}
+            blur={4}
+            className="lg-card"
+            inner="grid divide-y divide-[color:var(--hair)] md:grid-cols-3 md:divide-x md:divide-y-0"
+          >
+            {[
+              ["Studying", EDUCATION.degree, `${EDUCATION.school}, 2024 to 2027`],
+              ["Latest role", latest.role, `${latest.org}, May to Nov 2026`],
+              ["Core stack", "React, Next.js, TypeScript", "Node.js, PostgreSQL, MongoDB"],
+            ].map(([label, value, sub]) => (
+              <div key={label} className="px-6 py-5">
+                <p className="t-3 text-sm">{label}</p>
+                <p className="mt-1 text-[1.05rem] font-medium tracking-tight">{value}</p>
+                <p className="t-2 mt-0.5 text-sm">{sub}</p>
+              </div>
+            ))}
+          </Glass>
+        </motion.div>
+      </Wrap>
+
+      <HeroLens sectionRef={sectionRef} stageRef={stageRef} />
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  About, Experience                                                         */
+/* -------------------------------------------------------------------------- */
+
+function Row({ label, children }) {
+  return (
+    <div className="grid gap-1 px-6 py-4 sm:grid-cols-[8.5rem_1fr] sm:gap-6">
+      <p className="t-3 text-sm sm:pt-0.5">{label}</p>
+      <div className="font-medium">{children}</div>
+    </div>
+  );
+}
+
+function About() {
+  return (
+    <Section id="about" title="About">
+      <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+        <Reveal className="lg:col-span-7">
+          <p className="text-[1.65rem] font-medium leading-[1.25] tracking-[-0.03em] sm:text-4xl sm:leading-[1.2]">
+            I am a third-year Information Technology student at Bayero University
+            Kano. I build interfaces for clients and for products of my own, and I
+            have led product development at an early-stage data company.
+          </p>
+          <p className="t-2 mt-8 max-w-xl text-lg leading-8">
+            My daily stack is React, Next.js, TypeScript, and TailwindCSS, with
+            Node.js, PostgreSQL, and MongoDB behind it when a project needs its own
+            API. I care about responsive layouts, clear loading, empty, and error
+            states, and code that is easy to extend.
+          </p>
+        </Reveal>
+
+        <Reveal delay={0.1} className="lg:col-span-5">
+          <Group>
+            <Row label="Based in">Kano, Nigeria</Row>
+            <Row label="Studying">
+              {EDUCATION.degree}
+              <span className="t-2 block text-sm font-normal">
+                {EDUCATION.school}, {EDUCATION.period}
+              </span>
+            </Row>
+            <Row label="Focus">Frontend, expanding into full-stack systems and AI</Row>
+            <div className="px-6 py-5">
+              <p className="t-3 mb-3 text-sm">Coursework</p>
+              <Tags tags={EDUCATION.coursework} />
+            </div>
+          </Group>
+        </Reveal>
+      </div>
+    </Section>
+  );
+}
+
+function Experience() {
+  return (
+    <Section
+      id="experience"
+      title="Experience"
+      blurb="Product leadership and industrial training, with independent engineering work throughout."
+    >
+      <Reveal>
+        <Group>
+          {EXPERIENCE.map((job) => (
+            <article key={job.role} className="grid gap-x-10 gap-y-4 px-6 py-8 md:grid-cols-[13rem_1fr] md:px-9">
+              <div>
+                <p className="font-medium">{job.period}</p>
+                <p className="t-3 mt-1 text-sm">{job.place}</p>
+              </div>
+              <div>
+                <h3 className="h3 text-2xl">{job.role}</h3>
+                <p className="t-accent mt-1 font-medium">{job.org}</p>
+                <Bullets items={job.points} className="mt-5" />
+              </div>
+            </article>
+          ))}
+        </Group>
+      </Reveal>
+    </Section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Projects                                                                  */
 /* -------------------------------------------------------------------------- */
 
 function ProbeVisual() {
@@ -1191,7 +1584,7 @@ function ProbeVisual() {
       <div className="flex items-center justify-between">
         <span className="font-medium tracking-wide text-slate-200">Forensic Probe</span>
         <span className="flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-1 text-rose-300">
-          <i className="ga-pulse inline-block h-1.5 w-1.5 rounded-full bg-rose-400" />
+          <i className="pulse inline-block h-1.5 w-1.5 rounded-full bg-rose-400" />
           Strike-Zone
         </span>
       </div>
@@ -1202,16 +1595,8 @@ function ProbeVisual() {
             <stop offset="1" stopColor="#60a5fa" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path
-          d="M0 90 C30 80 50 95 80 70 S130 60 160 66 S210 30 240 44 S295 52 320 20 V120 H0Z"
-          fill="url(#ga-probe-fill)"
-        />
-        <path
-          d="M0 90 C30 80 50 95 80 70 S130 60 160 66 S210 30 240 44 S295 52 320 20"
-          fill="none"
-          stroke="#60a5fa"
-          strokeWidth="2"
-        />
+        <path d="M0 90 C30 80 50 95 80 70 S130 60 160 66 S210 30 240 44 S295 52 320 20 V120 H0Z" fill="url(#ga-probe-fill)" />
+        <path d="M0 90 C30 80 50 95 80 70 S130 60 160 66 S210 30 240 44 S295 52 320 20" fill="none" stroke="#60a5fa" strokeWidth="2" />
         <circle cx="240" cy="44" r="4.5" fill="#fb7185" />
         <circle cx="240" cy="44" r="10" fill="none" stroke="#fb7185" strokeOpacity="0.5" />
       </svg>
@@ -1220,10 +1605,7 @@ function ProbeVisual() {
           <div key={i} className="rounded-xl border border-white/10 bg-white/[0.05] p-2.5">
             <div className="h-1.5 w-8 rounded-full bg-white/20" />
             <div className="mt-2.5 h-1.5 rounded-full bg-white/10">
-              <div
-                className={cn("h-full rounded-full", i === 2 ? "bg-rose-400" : "bg-sky-400")}
-                style={{ width: `${w}%` }}
-              />
+              <div className={cn("h-full rounded-full", i === 2 ? "bg-rose-400" : "bg-sky-400")} style={{ width: `${w}%` }} />
             </div>
           </div>
         ))}
@@ -1246,7 +1628,7 @@ function SchoolVisual() {
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {tiles.map((t, i) => (
-          <div key={t} className="rounded-xl border border-white/20 bg-white/15 p-2.5 backdrop-blur-sm">
+          <div key={t} className="rounded-xl border border-white/20 bg-white/15 p-2.5">
             <div className="text-white/85">{t}</div>
             <div className="mt-2 h-1.5 rounded-full bg-white/20">
               <div className="h-full rounded-full bg-white" style={{ width: `${widths[i]}%` }} />
@@ -1256,10 +1638,7 @@ function SchoolVisual() {
       </div>
       <div className="mt-2 space-y-1.5">
         {[0, 1].map((i) => (
-          <div
-            key={i}
-            className="flex items-center justify-between rounded-xl border border-white/15 bg-white/10 px-3 py-2"
-          >
+          <div key={i} className="flex items-center justify-between rounded-xl border border-white/15 bg-white/10 px-3 py-2">
             <div className="h-1.5 w-20 rounded-full bg-white/50" />
             <div className="h-1.5 w-10 rounded-full bg-emerald-300" />
           </div>
@@ -1269,9 +1648,9 @@ function SchoolVisual() {
   );
 }
 
-function ProjectVisual({ project }) {
+function Visual({ project }) {
   return (
-    <div className="aspect-[16/10] w-full overflow-hidden rounded-[1.4rem] ring-1 ring-black/5 dark:ring-white/10">
+    <div className="media aspect-[16/10] w-full overflow-hidden rounded-[24px]">
       {project.visual === "probe" && <ProbeVisual />}
       {project.visual === "school" && <SchoolVisual />}
       {project.visual === "image" && (
@@ -1286,390 +1665,100 @@ function ProjectVisual({ project }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Sections                                                                  */
-/* -------------------------------------------------------------------------- */
-
-function Hero({ onNavigate }) {
-  const { muted, light } = useT();
-  const latest = EXPERIENCE[0];
-
+function ProjectCard({ project, wide = false, className = "" }) {
   return (
-    <section
-      id="home"
-      className="relative flex min-h-[100svh] scroll-mt-24 items-center pb-28 pt-28 md:pb-16 md:pt-32"
-    >
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
-          <HeroReveal index={0}>
-            <span className="glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm">
-              <span className="relative z-10 flex items-center gap-2">
-                <i className="ga-pulse inline-block h-2 w-2 rounded-full bg-emerald-400" />
-                Open to new opportunities
-              </span>
-            </span>
-          </HeroReveal>
-
-          <HeroReveal index={1}>
-            <h1 className="mt-6 text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-              Godwin Ashiekaa
-            </h1>
-          </HeroReveal>
-
-          <HeroReveal index={2}>
-            <p
-              className={cn(
-                "mt-5 bg-gradient-to-r bg-clip-text text-xl font-medium text-transparent sm:text-2xl",
-                light
-                  ? "from-blue-600 via-indigo-500 to-fuchsia-500"
-                  : "from-sky-300 via-indigo-300 to-fuchsia-300"
-              )}
-            >
-              Frontend developer building fast, clear, well-crafted web products.
-            </p>
-          </HeroReveal>
-
-          <HeroReveal index={3}>
-            <p className={cn("mt-5 max-w-xl text-base leading-8 sm:text-lg", muted)}>
-              I am an Information Technology student at Bayero University Kano who
-              builds client and product interfaces with React, Next.js, and
-              TypeScript.
-            </p>
-          </HeroReveal>
-
-          <HeroReveal index={4} className="mt-8 flex flex-wrap gap-3">
-            <Btn
-              href="#projects"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate("projects");
-              }}
-            >
-              View projects
-            </Btn>
-            <Btn href={RESUME_HREF} download variant="ghost">
-              <DownloadIcon />
-              Download résumé
-            </Btn>
-            <Btn
-              href="#contact"
-              variant="ghost"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate("contact");
-              }}
-            >
-              Contact me
-            </Btn>
-          </HeroReveal>
+    <Reveal className={cn("h-full", className)}>
+      {/* Outer radius 36 minus 12 padding gives the media a concentric 24 radius. */}
+      <Glass
+        radius={36}
+        spot
+        className="lg-card lg-lift h-full"
+        inner={cn("flex h-full gap-5 p-3", wide ? "flex-col lg:flex-row lg:items-stretch" : "flex-col")}
+      >
+        <div className={cn(wide && "lg:w-[54%] lg:flex-none")}>
+          <Visual project={project} />
         </div>
 
-        <HeroReveal index={3} className="hidden lg:block">
-          <div className="relative mx-auto max-w-sm space-y-5">
-            <div className="ga-float">
-              <GlassCard radius="rounded-[1.8rem]" className="p-6">
-                <p className={cn("text-sm", muted)}>Most recent role</p>
-                <p className="mt-1 text-lg font-semibold">{latest.role}</p>
-                <p className={cn("text-sm", muted)}>{latest.org}</p>
-              </GlassCard>
-            </div>
-            <div className="ga-float-slow ml-8">
-              <GlassCard radius="rounded-[1.8rem]" className="p-6">
-                <p className={cn("text-sm", muted)}>Studying</p>
-                <p className="mt-1 text-lg font-semibold">{EDUCATION.degree}</p>
-                <p className={cn("text-sm", muted)}>{EDUCATION.school}</p>
-              </GlassCard>
-            </div>
-            <div className="ga-float">
-              <GlassCard radius="rounded-[1.8rem]" className="p-6">
-                <p className={cn("text-sm", muted)}>Based in</p>
-                <p className="mt-1 text-lg font-semibold">Kano, Nigeria</p>
-                <p className={cn("text-sm", muted)}>Open to remote work</p>
-              </GlassCard>
-            </div>
+        <div className="flex flex-1 flex-col px-3 pb-3 pt-1 md:px-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className={cn("pill", `pill-${project.badge.tone}`)}>{project.badge.label}</span>
+            <span className="t-3 text-sm">{project.note}</span>
           </div>
-        </HeroReveal>
-      </div>
-    </section>
-  );
-}
-
-function About() {
-  const { muted } = useT();
-  const projectCount = FEATURED.length + MORE.length;
-  const toolCount = SKILLS.reduce((n, g) => n + g.items.length, 0);
-
-  return (
-    <Section
-      id="about"
-      title="About"
-      blurb="A student developer who ships real work alongside his degree."
-    >
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Reveal>
-          <GlassCard className="h-full p-7 md:p-9">
-            <div className={cn("space-y-5 leading-8", muted)}>
-              <p>
-                I am a third-year Information Technology student at Bayero
-                University Kano, based in Kano, Nigeria. Alongside my degree I
-                build websites and web apps for clients and for my own portfolio.
-              </p>
-              <p>
-                My day-to-day stack is React, Next.js, TypeScript, and
-                TailwindCSS, backed by Node.js and PostgreSQL or MongoDB when a
-                project needs its own API and database. I care about responsive
-                layouts, clear interfaces, and code that is easy to extend.
-              </p>
-              <p>
-                I have led product development for an early-stage data company
-                and completed industrial training at a broadband provider, so I
-                am used to working with real requirements and real deadlines.
-              </p>
-            </div>
-          </GlassCard>
-        </Reveal>
-
-        <div className="grid gap-6">
-          <Reveal delay={0.08}>
-            <GlassCard radius="rounded-[1.8rem]" className="p-6">
-              <dl className="grid grid-cols-3 gap-4 text-center">
-                {[
-                  [projectCount, "Projects"],
-                  [EXPERIENCE.length, "Roles"],
-                  [toolCount, "Tools"],
-                ].map(([n, label]) => (
-                  <div key={label}>
-                    <dt className={cn("text-sm", muted)}>{label}</dt>
-                    <dd className="mt-1 text-3xl font-semibold">{n}</dd>
-                  </div>
-                ))}
-              </dl>
-            </GlassCard>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <GlassCard radius="rounded-[1.8rem]" className="p-6">
-              <p className="text-lg font-semibold">{EDUCATION.degree}</p>
-              <p className={cn("mt-1 text-sm", muted)}>
-                {EDUCATION.school}, {EDUCATION.period}
-              </p>
-              <div className="mt-4">
-                <TagList tags={EDUCATION.coursework} />
-              </div>
-            </GlassCard>
-          </Reveal>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-function Experience() {
-  const { muted, faint, accent } = useT();
-  return (
-    <Section
-      id="experience"
-      title="Experience"
-      blurb="Product leadership and industrial training, with independent engineering work throughout."
-    >
-      <ol className="relative space-y-6 pl-8 md:pl-10">
-        <div
-          aria-hidden="true"
-          className="absolute bottom-3 left-[5px] top-3 w-px bg-gradient-to-b from-blue-400/70 via-indigo-400/40 to-transparent md:left-[7px]"
-        />
-        {EXPERIENCE.map((job, i) => (
-          <li key={job.role} className="relative">
-            <span
-              aria-hidden="true"
-              className="absolute -left-8 top-9 h-[11px] w-[11px] rounded-full bg-blue-500 shadow-[0_0_0_5px_rgba(59,130,246,0.22)] md:-left-10 md:h-[15px] md:w-[15px]"
-            />
-            <Reveal delay={i * 0.08}>
-              <GlassCard interactive radius="rounded-[1.8rem]" className="p-6 md:p-8">
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-                  <div>
-                    <h3 className="text-xl font-semibold md:text-2xl">{job.role}</h3>
-                    <p className={cn("mt-1 font-medium", accent)}>{job.org}</p>
-                  </div>
-                  <div className={cn("text-sm md:text-right", faint)}>
-                    <p>{job.period}</p>
-                    <p>{job.place}</p>
-                  </div>
-                </div>
-                <ul className={cn("mt-5 space-y-3 leading-7", muted)}>
-                  {job.points.map((p) => (
-                    <li key={p} className="flex gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="mt-3 h-1.5 w-1.5 flex-none rounded-full bg-blue-500"
-                      />
-                      <span>{p}</span>
-                    </li>
-                  ))}
-                </ul>
-              </GlassCard>
-            </Reveal>
-          </li>
-        ))}
-      </ol>
-    </Section>
-  );
-}
-
-function FeaturedCard({ project, index }) {
-  const { muted, faint } = useT();
-  const flip = index % 2 === 1;
-  return (
-    <Reveal>
-      <GlassCard interactive className="p-4 md:p-6">
-        <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-10">
-          <div className={cn(flip && "lg:order-2")}>
-            <ProjectVisual project={project} />
-          </div>
-          <div className="px-1 pb-2 md:px-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={project.badge.tone}>{project.badge.label}</Badge>
-              <span className={cn("text-sm", faint)}>{project.note}</span>
-            </div>
-            <h3 className="mt-4 text-2xl font-semibold leading-tight md:text-3xl">
-              {project.title}
-            </h3>
-            <p className={cn("mt-3 leading-7", muted)}>{project.summary}</p>
-            <ul className={cn("mt-5 space-y-2.5 text-[0.95rem] leading-7", muted)}>
-              {project.highlights.map((h) => (
-                <li key={h} className="flex gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="mt-3 h-1.5 w-1.5 flex-none rounded-full bg-blue-500"
-                  />
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6">
-              <TagList tags={project.tags} />
-            </div>
+          <h3 className="h3 mt-4 text-[1.65rem] leading-[1.1] md:text-[1.85rem]">{project.title}</h3>
+          <p className="t-2 mt-3 leading-7">{project.summary}</p>
+          {project.highlights.length > 0 && (
+            <Bullets items={project.highlights} className="mt-5 text-[0.95rem]" />
+          )}
+          <div className="mt-auto pt-6">
+            <Tags tags={project.tags} />
             {project.links.length > 0 && (
-              <div className="mt-6 flex flex-wrap gap-3">
-                {project.links.map((l) => (
-                  <ExternalLink key={l.href} href={l.href} label={l.label} variant="ghost">
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                {project.links.map((l, i) => (
+                  <LinkBtn key={l.href} href={l.href} variant={i === 0 ? "solid" : "soft"}>
                     {l.label}
-                  </ExternalLink>
+                  </LinkBtn>
                 ))}
               </div>
             )}
           </div>
         </div>
-      </GlassCard>
-    </Reveal>
-  );
-}
-
-function MoreCard({ project, index }) {
-  const { muted } = useT();
-  return (
-    <Reveal delay={Math.min(index * 0.07, 0.28)} className="h-full">
-      <GlassCard interactive radius="rounded-[1.8rem]" className="h-full">
-        <div className="flex h-full flex-col p-4">
-          <div className="aspect-[16/10] overflow-hidden rounded-[1.2rem] bg-slate-300/30 ring-1 ring-black/5 dark:ring-white/10">
-            <img
-              src={project.image}
-              alt={`${project.title} preview`}
-              loading="lazy"
-              className="h-full w-full object-cover object-top transition duration-700 ease-out hover:scale-[1.04]"
-            />
-          </div>
-          <div className="flex flex-1 flex-col px-1.5 pb-1.5 pt-5">
-            <div>
-              <Badge tone={project.badge.tone}>{project.badge.label}</Badge>
-            </div>
-            <h3 className="mt-3 text-xl font-semibold leading-snug">{project.title}</h3>
-            <p className={cn("mt-2 flex-1 text-[0.95rem] leading-7", muted)}>
-              {project.summary}
-            </p>
-            <div className="mt-4">
-              <TagList tags={project.tags} />
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              <ExternalLink href={project.live} label={`View ${project.title} live`}>
-                Live site
-              </ExternalLink>
-              <ExternalLink
-                href={project.repo}
-                label={`View ${project.title} source code on GitHub`}
-                variant="ghost"
-              >
-                Code
-              </ExternalLink>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      </Glass>
     </Reveal>
   );
 }
 
 function Projects() {
+  const [checkit, probe, cedar, agency, lamisking] = PROJECTS;
   return (
     <Section
       id="projects"
-      title="Projects"
-      blurb="Client work, products in progress, and focused builds."
+      title="Selected work"
+      blurb="Five projects: client builds, a product in design, and the engineering habits I bring to all of them."
     >
-      <div className="space-y-8 md:space-y-10">
-        {FEATURED.map((p, i) => (
-          <FeaturedCard key={p.id} project={p} index={i} />
-        ))}
-      </div>
-
-      <Reveal className="mt-16 md:mt-20">
-        <h3 className="text-2xl font-semibold md:text-3xl">More work</h3>
-      </Reveal>
-      <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {MORE.map((p, i) => (
-          <MoreCard key={p.title} project={p} index={i} />
-        ))}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <ProjectCard project={checkit} className="lg:col-span-7" />
+        <ProjectCard project={probe} className="lg:col-span-5" />
+        <ProjectCard project={cedar} className="lg:col-span-5" />
+        <ProjectCard project={agency} className="lg:col-span-7" />
+        <ProjectCard project={lamisking} wide className="lg:col-span-12" />
       </div>
     </Section>
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Skills, Contact, Footer                                                   */
+/* -------------------------------------------------------------------------- */
+
 function Skills() {
   return (
-    <Section
-      id="skills"
-      title="Skills"
-      blurb="The tools I use to design, build, test, and ship."
-    >
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {SKILLS.map((group, i) => (
-          <Reveal key={group.title} delay={Math.min(i * 0.07, 0.3)}>
-            <GlassCard interactive radius="rounded-[1.8rem]" className="h-full p-6">
-              <h3 className="text-lg font-semibold">{group.title}</h3>
-              <div className="mt-4">
-                <TagList tags={group.items} />
-              </div>
-            </GlassCard>
-          </Reveal>
-        ))}
-      </div>
+    <Section id="skills" title="Skills" blurb="The tools I use to design, build, test, and ship.">
+      <Reveal>
+        <Group>
+          {SKILLS.map((g) => (
+            <div key={g.title} className="grid gap-4 px-6 py-6 md:grid-cols-[13rem_1fr] md:gap-10 md:px-9">
+              <h3 className="h3 text-lg">{g.title}</h3>
+              <Tags tags={g.items} />
+            </div>
+          ))}
+        </Group>
+      </Reveal>
     </Section>
   );
 }
 
 function ContactRow({ label, value, href, external = true }) {
-  const { faint } = useT();
   return (
     <a
       href={href}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className="group flex items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 transition duration-300 hover:brightness-110"
-      style={{ background: "var(--chip-bg)", borderColor: "var(--chip-border)" }}
+      className="group flex items-center justify-between gap-4 px-6 py-4 transition-colors duration-300 hover:bg-[color:var(--hover)]"
     >
       <span className="min-w-0">
-        <span className={cn("block text-xs", faint)}>{label}</span>
-        <span className="block truncate text-[0.95rem] font-medium">{value}</span>
+        <span className="t-3 block text-sm">{label}</span>
+        <span className="block truncate font-medium">{value}</span>
       </span>
-      <span className="flex-none transition duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+      <span className="t-3 flex-none transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
         <ArrowUpRight />
       </span>
     </a>
@@ -1677,7 +1766,6 @@ function ContactRow({ label, value, href, external = true }) {
 }
 
 function Contact() {
-  const { muted, light } = useT();
   const [status, setStatus] = useState("idle");
 
   const handleSubmit = async (e) => {
@@ -1706,85 +1794,57 @@ function Contact() {
     <Section
       id="contact"
       title="Contact"
-      blurb="Have a project, a role, or a question? Send a message and I will reply by email."
+      blurb="Hiring for a frontend role, or have a product to build? Send a message and I will reply by email."
     >
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Reveal className="lg:col-span-2">
-          <GlassCard className="h-full p-6 md:p-8">
-            <div className="space-y-3">
-              <ContactRow label="Email" value={EMAIL} href={`mailto:${EMAIL}`} external={false} />
-              <ContactRow label="GitHub" value="github.com/Godwinash" href={GITHUB} />
-              <ContactRow label="LinkedIn" value="Godwin Ashiekaa" href={LINKEDIN} />
-            </div>
-            <div className="mt-6">
-              <Btn href={RESUME_HREF} download variant="ghost" className="w-full">
+      <div className="grid gap-5 lg:grid-cols-12">
+        <Reveal className="lg:col-span-5">
+          <Group>
+            <ContactRow label="Email" value={EMAIL} href={`mailto:${EMAIL}`} external={false} />
+            <ContactRow label="GitHub" value="github.com/Godwinash" href={GITHUB} />
+            <ContactRow label="LinkedIn" value="Godwin Ashiekaa" href={LINKEDIN} />
+            <div className="px-6 py-5">
+              <Btn href={RESUME_HREF} download variant="soft" className="w-full">
                 <DownloadIcon />
                 Download résumé
               </Btn>
             </div>
-            <p className={cn("mt-5 text-sm leading-6", muted)}>
-              Based in Kano, Nigeria, and available for remote work.
-            </p>
-          </GlassCard>
+          </Group>
         </Reveal>
 
-        <Reveal delay={0.08} className="lg:col-span-3">
-          <GlassCard className="p-6 md:p-8">
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate={false}>
-              <div className="grid gap-4 sm:grid-cols-2">
+        <Reveal delay={0.08} className="lg:col-span-7">
+          <Glass radius={36} className="lg-card" inner="block p-6 md:p-9">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <label className="block text-sm font-medium">
                   Name
-                  <input
-                    name="name"
-                    type="text"
-                    required
-                    autoComplete="name"
-                    placeholder="Your name"
-                    className="ga-field mt-2"
-                  />
+                  <input name="name" type="text" required autoComplete="name" placeholder="Your name" className="field" />
                 </label>
                 <label className="block text-sm font-medium">
                   Email
-                  <input
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    className="ga-field mt-2"
-                  />
+                  <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="field" />
                 </label>
               </div>
               <label className="block text-sm font-medium">
                 Message
-                <textarea
-                  name="message"
-                  required
-                  rows={6}
-                  placeholder="Tell me about your project or role"
-                  className="ga-field mt-2 resize-y"
-                />
+                <textarea name="message" required rows={6} placeholder="Tell me about the role or project" className="field resize-y" />
               </label>
-
               <div className="flex flex-wrap items-center gap-4">
                 <Btn type="submit" disabled={status === "sending"}>
                   {status === "sending" ? "Sending…" : "Send message"}
                 </Btn>
                 <p role="status" aria-live="polite" className="text-sm">
                   {status === "success" && (
-                    <span className={light ? "text-emerald-700" : "text-emerald-300"}>
-                      Message sent. I will get back to you soon.
-                    </span>
+                    <span className="msg-ok">Message sent. I will get back to you soon.</span>
                   )}
                   {status === "error" && (
-                    <span className={light ? "text-rose-700" : "text-rose-300"}>
+                    <span className="msg-err">
                       Message not sent. Check your connection and try again, or email me directly.
                     </span>
                   )}
                 </p>
               </div>
             </form>
-          </GlassCard>
+          </Glass>
         </Reveal>
       </div>
     </Section>
@@ -1792,18 +1852,17 @@ function Contact() {
 }
 
 function Footer({ onNavigate }) {
-  const { faint } = useT();
   return (
-    <footer className="px-5 pb-32 pt-6 md:px-8 md:pb-12">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm">
-        <p className={faint}>© {new Date().getFullYear()} Godwin Ashiekaa</p>
+    <footer className="px-5 pb-32 pt-8 sm:px-8 md:pb-14">
+      <div className="t-3 mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-3 text-sm">
+        <p>© {new Date().getFullYear()} Godwin Ashiekaa</p>
         <a
           href="#home"
           onClick={(e) => {
             e.preventDefault();
             onNavigate("home");
           }}
-          className={cn("transition duration-300 hover:opacity-70", faint)}
+          className="transition-opacity duration-300 hover:opacity-70"
         >
           Back to top
         </a>
@@ -1818,25 +1877,21 @@ function Footer({ onNavigate }) {
 
 export default function App() {
   const [theme, toggleTheme] = useTheme();
-  const tokens = useMemo(() => makeTokens(theme), [theme]);
+  const [canRefract] = useState(detectRefraction);
+  const env = useMemo(() => ({ theme, canRefract }), [theme, canRefract]);
   const ids = useMemo(() => NAV.map((n) => n.id), []);
   const { active, goTo } = useScrollSpy(ids);
 
   return (
-    <ThemeCtx.Provider value={tokens}>
+    <EnvCtx.Provider value={env}>
       <style>{GLOBAL_CSS}</style>
       <div
         className="ga-root relative isolate min-h-screen overflow-x-clip antialiased"
         data-theme={theme}
         style={{ fontFamily: FONT_STACK }}
       >
-        <ScrollProgress />
-        <Background />
-        <Navbar
-          activeSection={active}
-          onNavigate={goTo}
-          onToggleTheme={toggleTheme}
-        />
+        <Wallpaper />
+        <Navbar activeSection={active} onNavigate={goTo} onToggleTheme={toggleTheme} />
         <main>
           <Hero onNavigate={goTo} />
           <About />
@@ -1847,6 +1902,6 @@ export default function App() {
         </main>
         <Footer onNavigate={goTo} />
       </div>
-    </ThemeCtx.Provider>
+    </EnvCtx.Provider>
   );
 }
