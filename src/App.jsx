@@ -26,7 +26,7 @@ const EASE = [0.22, 1, 0.36, 1];
 const FONT_STACK =
   '"Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
 
-const RESUME_HREF = "/documents/Godwin-Ashiekaa.pdf";
+const RESUME_HREF = "/documents/Godwin_Ashiekaa(1).pdf";
 const FORMSPREE_URL = "https://formspree.io/f/mdkaloln";
 const EMAIL = "ashiekaagodwin1@gmail.com";
 const GITHUB = "https://github.com/Godwinash";
