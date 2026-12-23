@@ -1478,7 +1478,7 @@ function Hero({ onNavigate }) {
             inner="grid divide-y divide-[color:var(--hair)] md:grid-cols-3 md:divide-x md:divide-y-0"
           >
             {[
-              ["Studying", EDUCATION.degree, `${EDUCATION.school}, 2024 to 2027`],
+              ["Studying", EDUCATION.degree, `${EDUCATION.school}, 2023 to 2027`],
               ["Latest role", latest.role, `${latest.org}, May to Nov 2026`],
               ["Core stack", "React, Next.js, TypeScript", "Node.js, PostgreSQL, MongoDB"],
             ].map(([label, value, sub]) => (
