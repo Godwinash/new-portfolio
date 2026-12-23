@@ -16,6 +16,7 @@ import {
   useReducedMotion,
   useSpring,
 } from "framer-motion";
+import { createPortal } from "react-dom";
 
 /* -------------------------------------------------------------------------- */
 /*  Content                                                                   */
@@ -354,7 +355,7 @@ function useLiquid({ enabled, radius, bezel, depth, magnify, aberration, blur })
   const scale = bezel * depth * 0.55 * 2;
   const filterValue = `url(#${id}) blur(${blur}px) saturate(175%) brightness(1.06)`;
 
-  const defs = (
+  const defs = createPortal(
     <svg
       aria-hidden="true"
       focusable="false"
@@ -397,7 +398,8 @@ function useLiquid({ enabled, radius, bezel, depth, magnify, aberration, blur })
           )}
         </filter>
       </defs>
-    </svg>
+    </svg>,
+    document.body
   );
 
   return {
@@ -446,7 +448,7 @@ function Glass({
       {...rest}
     >
       {liquid.defs}
-      <span className={cn("lg-in", inner)}>{children}</span>
+      <span className={cn("lg-in block", inner)}>{children}</span>
     </As>
   );
 }
@@ -616,7 +618,6 @@ body { margin: 0; }
   z-index: 1;
   background: radial-gradient(140% 90% at var(--mx, 14%) var(--my, -12%), var(--lg-gloss), transparent 58%);
 }
-:where(.lg-in) { display: block; }
 .lg-in { position: relative; z-index: 2; border-radius: inherit; }
 .lg-card { --lg-blur: 26px; }
 .lg-nav { --lg-blur: 20px; }
@@ -689,6 +690,7 @@ body { margin: 0; }
   background: var(--chip);
   box-shadow: inset 0 0 0 0.5px var(--hair);
 }
+.chip-hero { gap: 0.5rem; padding: 0.375rem 1rem 0.375rem 0.75rem; font-size: 0.85rem; }
 .pill {
   display: inline-flex;
   align-items: center;
@@ -804,6 +806,7 @@ function useTheme() {
 
   useEffect(() => {
     document.documentElement.style.colorScheme = theme;
+    document.documentElement.style.backgroundColor = theme === "light" ? "#eef2fb" : "#070a14";
   }, [theme]);
 
   const toggle = useCallback(() => {
@@ -1009,13 +1012,18 @@ function Wrap({ className = "", children }) {
   );
 }
 
-function Reveal({ children, delay = 0, y = 20, className = "" }) {
+/*
+  Glass cannot sit under a fading ancestor: while opacity is below 1 the
+  backdrop blur and refraction switch off, then snap on. So wrappers around
+  glass only rise (fade=false). Plain text can fade.
+*/
+function Reveal({ children, delay = 0, y = 26, fade = false, className = "" }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reduce ? false : fade ? { opacity: 0, y } : { y }}
+      whileInView={fade ? { opacity: 1, y: 0 } : { y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }}
       transition={{ duration: 0.9, ease: EASE, delay }}
     >
@@ -1101,7 +1109,7 @@ function Section({ id, title, blurb, children }) {
   return (
     <section id={id} className="scroll-mt-24 py-20 md:py-28">
       <Wrap>
-        <Reveal>
+        <Reveal fade>
           <div className="max-w-2xl">
             <h2 className="h2">{title}</h2>
             {blurb && <p className="t-2 mt-4 text-lg leading-8">{blurb}</p>}
@@ -1194,7 +1202,6 @@ function Navbar({ activeSection, onNavigate, onToggleTheme }) {
         <Glass
           radius="pill"
           refract
-          aberration
           bezel={20}
           depth={0.75}
           blur={2}
@@ -1279,7 +1286,6 @@ function Navbar({ activeSection, onNavigate, onToggleTheme }) {
         <Glass
           radius="pill"
           refract
-          aberration
           bezel={20}
           depth={0.75}
           blur={2}
@@ -1385,8 +1391,8 @@ function HeroLens({ sectionRef, stageRef }) {
     <motion.div
       aria-hidden="true"
       style={{ x: sx, y: sy, width: size, height: size }}
-      initial={{ opacity: 0, scale: 0.85 }}
-      animate={{ opacity: 1, scale: 1 }}
+      initial={{ scale: 0.8 }}
+      animate={{ scale: 1 }}
       transition={{ duration: 1, ease: EASE, delay: 0.5 }}
       className="pointer-events-none absolute left-0 top-0 z-[5]"
     >
@@ -1410,9 +1416,9 @@ function Hero({ onNavigate }) {
   const stageRef = useRef(null);
   const reduce = useReducedMotion();
 
-  const rise = (i) => ({
-    initial: reduce ? false : { opacity: 0, y: 22 },
-    animate: { opacity: 1, y: 0 },
+  const rise = (i, fade = true) => ({
+    initial: reduce ? false : fade ? { opacity: 0, y: 22 } : { y: 22 },
+    animate: fade ? { opacity: 1, y: 0 } : { y: 0 },
     transition: { duration: 0.95, ease: EASE, delay: 0.08 + i * 0.11 },
   });
 
@@ -1426,7 +1432,7 @@ function Hero({ onNavigate }) {
     >
       <Wrap>
         <motion.div {...rise(0)} className="relative z-10">
-          <span className="chip gap-2 !py-1.5 !pl-3 !pr-4 !text-[0.85rem]">
+          <span className="chip chip-hero">
             <i className="pulse inline-block h-2 w-2 rounded-full bg-emerald-400" />
             Open to frontend roles
           </span>
@@ -1445,7 +1451,7 @@ function Hero({ onNavigate }) {
           TypeScript, from the interface down to the database.
         </motion.p>
 
-        <motion.div {...rise(3)} className="relative z-10 mt-9 flex flex-wrap gap-3">
+        <motion.div {...rise(3, false)} className="relative z-10 mt-9 flex flex-wrap gap-3">
           <Btn
             href="#projects"
             onClick={(e) => {
@@ -1461,7 +1467,7 @@ function Hero({ onNavigate }) {
           </Btn>
         </motion.div>
 
-        <motion.div {...rise(4)} className="relative z-10 mt-14 md:mt-20">
+        <motion.div {...rise(4, false)} className="relative z-10 mt-14 md:mt-20">
           <Glass
             radius={30}
             refract
@@ -1579,7 +1585,8 @@ function ProbeVisual() {
   return (
     <div
       aria-hidden="true"
-      className="relative h-full w-full bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-4 text-[10px] text-slate-300 sm:p-5"
+      className="relative h-full w-full p-4 text-[10px] text-slate-300 sm:p-5"
+      style={{ background: "linear-gradient(135deg, #020617, #0f172a 50%, #1e1b4b)" }}
     >
       <div className="flex items-center justify-between">
         <span className="font-medium tracking-wide text-slate-200">Forensic Probe</span>
@@ -1620,7 +1627,8 @@ function SchoolVisual() {
   return (
     <div
       aria-hidden="true"
-      className="relative h-full w-full bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 p-4 text-[10px] text-white sm:p-5"
+      className="relative h-full w-full p-4 text-[10px] text-white sm:p-5"
+      style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5 50%, #6d28d9)" }}
     >
       <div className="flex items-center justify-between">
         <span className="font-medium tracking-wide">Cedar PPSIS</span>
